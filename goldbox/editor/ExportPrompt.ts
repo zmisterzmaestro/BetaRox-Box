@@ -8,8 +8,9 @@ import { SongDocument } from "./SongDocument";
 import { Prompt } from "./Prompt";
 import { makeMusicXml } from "./MusicXml";
 import { HTML } from "imperative-html/dist/esm/elements-strict";
+import { AudioExportFile, AudioFormat, loadMp3Encoder } from "./AudioExport";
 import { ArrayBufferWriter } from "./ArrayBufferWriter";
-import { MidiChunkType, MidiFileFormat, MidiControlEventMessage, MidiEventType, MidiMetaEventMessage, MidiRegisteredParameterNumberMSB, MidiRegisteredParameterNumberLSB, volumeMultToMidiVolume, volumeMultToMidiExpression, defaultMidiPitchBend, defaultMidiExpression } from "./Midi";
+import { MidiChunkType, MidiFileFormat, MidiControlEventMessage, MidiEventType, MidiMetaEventMessage, MidiRegisteredParameterNumberMSB, MidiRegisteredParameterNumberLSB, volumeMultToMidiVolume, volumeMultToMidiExpression, defaultMidiPitchBend, defaultMidiExpression, getMidiTempoEvents } from "./Midi";
 import { meterSignature } from "../synth/Meter";
 
 const { button, div, h2, input, select, option } = HTML;
@@ -42,13 +43,7 @@ function save(blob: Blob, name: string): void {
 }
 
 export class ExportPrompt implements Prompt {
-    private synth: Synth;
-    private thenExportTo: string;
-    private recordedSamplesL: Float32Array;
-    private recordedSamplesR: Float32Array;
-    private sampleFrames: number;
-    private totalChunks: number;
-    private currentChunk: number;
+    private audioJob: object | null = null;
     private outputStarted: boolean = false;
     private readonly _fileName: HTMLInputElement = input({ type: "text", style: "width: 10em;", value: "BeepBox-Song", maxlength: 250, "autofocus": "autofocus" });
     private readonly _computedSamplesLabel: HTMLDivElement = div({ style: "width: 10em;" }, new Text("0:00"));
@@ -93,7 +88,7 @@ export class ExportPrompt implements Prompt {
             this._fileName,
         ),
         div({ style: "display: flex; flex-direction: row; align-items: center; justify-content: space-between;" },
-            "Length:",
+            "Estimated length:",
             this._computedSamplesLabel,
         ),
         div({ style: "display: table; width: 100%;" },
@@ -159,28 +154,31 @@ export class ExportPrompt implements Prompt {
         this._loopDropDown.addEventListener("blur", ExportPrompt._validateNumber);
         this._exportButton.addEventListener("click", this._export);
         this._cancelButton.addEventListener("click", this._close);
-        this._enableOutro.addEventListener("click", () => { (this._computedSamplesLabel.firstChild as Text).textContent = this.samplesToTime(this._doc.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, +this._loopDropDown.value - 1)); });
-        this._enableIntro.addEventListener("click", () => { (this._computedSamplesLabel.firstChild as Text).textContent = this.samplesToTime(this._doc.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, +this._loopDropDown.value - 1)); });
-        this._loopDropDown.addEventListener("change", () => { (this._computedSamplesLabel.firstChild as Text).textContent = this.samplesToTime(this._doc.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, +this._loopDropDown.value - 1)); });
+        this._enableOutro.addEventListener("change", this._updateLengthEstimate);
+        this._enableIntro.addEventListener("change", this._updateLengthEstimate);
+        this._loopDropDown.addEventListener("input", this._updateLengthEstimate);
         this.container.addEventListener("keydown", this._whenKeyPressed);
 
         this._fileName.value = _doc.song.title;
         ExportPrompt._validateFileName(null, this._fileName);
 
-        (this._computedSamplesLabel.firstChild as Text).textContent = this.samplesToTime(this._doc.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, +this._loopDropDown.value - 1));
+        this._updateLengthEstimate();
     }
 
-    // Could probably be moved to doc or synth. Fine here for now until needed by something else.
-    private samplesToTime(samples: number): string {
-        const rawSeconds: number = Math.round(samples / this._doc.synth.samplesPerSecond);
-        const seconds: number = rawSeconds % 60;
-        const minutes: number = Math.floor(rawSeconds / 60);
-        return minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+    private get _loopCount(): number {
+        return Math.max(1, Math.min(Number(this._loopDropDown.max), Math.floor(this._loopDropDown.valueAsNumber || 1)));
+    }
+
+    private _updateLengthEstimate = (): void => {
+        const samples = this._doc.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, this._loopCount - 1);
+        const seconds = Math.round(samples / this._doc.synth.samplesPerSecond);
+        this._computedSamplesLabel.textContent = Number.isFinite(seconds) && seconds >= 0
+            ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+            : "Unavailable";
     }
 
     private _close = (): void => {
-        if (this.synth != null)
-            this.synth.renderingSong = false;
+        this.audioJob = null;
         this.outputStarted = false;
         this._doc.undo();
     }
@@ -190,6 +188,10 @@ export class ExportPrompt implements Prompt {
     }
 
     public cleanUp = (): void => {
+        this.audioJob = null;
+        this._enableOutro.removeEventListener("change", this._updateLengthEstimate);
+        this._enableIntro.removeEventListener("change", this._updateLengthEstimate);
+        this._loopDropDown.removeEventListener("input", this._updateLengthEstimate);
         this._previewScoreButton.removeEventListener("click", this._previewScore);
         this._fileName.removeEventListener("input", ExportPrompt._validateFileName);
         this._loopDropDown.removeEventListener("blur", ExportPrompt._validateNumber);
@@ -249,19 +251,15 @@ export class ExportPrompt implements Prompt {
         window.localStorage.setItem("exportFormat", format);
         switch (format) {
             case "wav":
-                this.outputStarted = true;
-                this._exportTo("wav");
-                break;
             case "mp3":
                 this.outputStarted = true;
-                this._exportTo("mp3");
+                void this._exportAudio(format);
                 break;
             case "midi":
                 this.outputStarted = true;
                 this._exportToMidi();
                 break;
             case "json":
-                this.outputStarted = true;
                 this._exportToJson();
                 break;
             case "musicxml-fine":
@@ -277,197 +275,78 @@ export class ExportPrompt implements Prompt {
         }
     }
 
-    private _synthesize(): void {
-        //const timer: number = performance.now();
+    private async _exportAudio(format: AudioFormat): Promise<void> {
+        let job: object | null = null;
+        try {
+            const song = new Song();
+            song.fromJsonObject(this._doc.song.toJsonObject());
+            const synth = new Synth(song);
+            synth.samplesPerSecond = format === "wav" ? 48000 : 44100;
+            synth.volume = 1; // Monitoring volume belongs to the live editor.
+            synth.loopRepeatCount = this._loopCount - 1;
+            synth.renderingSong = true;
+            const intro = this._enableIntro.checked;
+            const outro = this._enableOutro.checked;
+            synth.goToBar(intro ? 0 : song.loopStart);
+            synth.warmUpSynthesizer(song);
+            synth.computeLatestModValues();
 
-        // If output was stopped e.g. user clicked the close button, abort.
-        if (this.outputStarted == false) {
-            return;
-        }
+            const activeJob = {
+                endBar: outro ? song.barCount : song.loopStart + song.loopLength,
+                estimatedFrames: synth.getTotalSamples(intro, outro, synth.loopRepeatCount),
+                renderedFrames: 0,
+            };
+            this.audioJob = job = activeJob;
+            const fileName = this._fileName.value.trim() + "." + format;
+            this._outputProgressBar.style.width = "0%";
+            this._outputProgressLabel.innerText = format === "mp3" ? "Loading MP3 encoder…" : "0%";
+            const Encoder = format === "mp3" ? await loadMp3Encoder() : null;
+            if (this.audioJob !== activeJob) return;
+            const file = new AudioExportFile(synth.samplesPerSecond,
+                Encoder ? new Encoder(2, synth.samplesPerSecond, 192) : null);
+            const blockFrames = 5 * synth.samplesPerSecond;
 
-        // Update progress bar UI once per 5 sec of exported data
-        const samplesPerChunk: number = this.synth.samplesPerSecond * 5; //e.g. 44100 * 5
-        const currentFrame: number = this.currentChunk * samplesPerChunk;
-
-        const samplesInChunk: number = Math.min(samplesPerChunk, this.sampleFrames - currentFrame);
-        const tempSamplesL = new Float32Array(samplesInChunk);
-        const tempSamplesR = new Float32Array(samplesInChunk);
-
-        this.synth.renderingSong = true;
-        this.synth.synthesize(tempSamplesL, tempSamplesR, samplesInChunk);
-
-        // Concatenate chunk data into final array
-        this.recordedSamplesL.set(tempSamplesL, currentFrame);
-        this.recordedSamplesR.set(tempSamplesR, currentFrame);
-
-        // Update UI
-        this._outputProgressBar.style.setProperty("width", Math.round((this.currentChunk + 1) / this.totalChunks * 100.0) + "%");
-        this._outputProgressLabel.innerText = Math.round((this.currentChunk + 1) / this.totalChunks * 100.0) + "%";
-
-        // Next call, synthesize the next chunk.
-        this.currentChunk++;
-
-        if (this.currentChunk >= this.totalChunks) {
-            // Done, call final function
-            this.synth.renderingSong = false;
-            this._outputProgressLabel.innerText = "Encoding...";
-            if (this.thenExportTo == "wav") {
-                this._exportToWavFinish();
-            }
-            else if (this.thenExportTo == "mp3") {
-                this._exportToMp3Finish();
-            }
-            else {
-                throw new Error("Unrecognized file export type chosen!");
-            }
-        }
-        else {
-            // Continue batch export
-            setTimeout(() => { this._synthesize(); });
-        }
-
-        //console.log("export timer", (performance.now() - timer) / 1000.0);
-    }
-
-    private _exportTo(type: string): void {
-        // Batch the export operation
-        this.thenExportTo = type;
-        this.currentChunk = 0;
-        this.synth = new Synth(this._doc.song);
-        if (type == "wav") {
-            this.synth.samplesPerSecond = 48000; // Use professional video editing standard sample rate for .wav file export.
-        }
-        else if (type == "mp3") {
-            this.synth.samplesPerSecond = 44100; // Use consumer CD standard sample rate for .mp3 export.
-        }
-        else {
-            throw new Error("Unrecognized file export type chosen!");
-        }
-
-        this._outputProgressBar.style.setProperty("width", "0%");
-        this._outputProgressLabel.innerText = "0%";
-
-        this.synth.loopRepeatCount = Number(this._loopDropDown.value) - 1;
-        if (!this._enableIntro.checked) {
-            for (let introIter: number = 0; introIter < this._doc.song.loopStart; introIter++) {
-                this.synth.goToNextBar();
-            }
-        }
-
-        this.synth.warmUpSynthesizer(this._doc.song);
-        this.synth.computeLatestModValues();
-
-        this.sampleFrames = this.synth.getTotalSamples(this._enableIntro.checked, this._enableOutro.checked, this.synth.loopRepeatCount);
-        // Compute how many UI updates will need to run to determine how many 
-        this.totalChunks = Math.ceil(this.sampleFrames / (this.synth.samplesPerSecond * 5));
-        this.recordedSamplesL = new Float32Array(this.sampleFrames);
-        this.recordedSamplesR = new Float32Array(this.sampleFrames);
-
-        // Batch the actual export
-        setTimeout(() => { this._synthesize(); });
-    }
-
-    private _exportToWavFinish(): void {
-        const sampleFrames: number = this.recordedSamplesL.length;
-        const sampleRate: number = this.synth.samplesPerSecond;
-
-        const wavChannelCount: number = 2;
-        const bytesPerSample: number = 2;
-        const bitsPerSample: number = 8 * bytesPerSample;
-        const sampleCount: number = wavChannelCount * sampleFrames;
-
-        const totalFileSize: number = 44 + sampleCount * bytesPerSample;
-
-        let index: number = 0;
-        const arrayBuffer: ArrayBuffer = new ArrayBuffer(totalFileSize);
-        const data: DataView = new DataView(arrayBuffer);
-        data.setUint32(index, 0x52494646, false); index += 4;
-        data.setUint32(index, 36 + sampleCount * bytesPerSample, true); index += 4; // size of remaining file
-        data.setUint32(index, 0x57415645, false); index += 4;
-        data.setUint32(index, 0x666D7420, false); index += 4;
-        data.setUint32(index, 0x00000010, true); index += 4; // size of following header
-        data.setUint16(index, 0x0001, true); index += 2; // not compressed
-        data.setUint16(index, wavChannelCount, true); index += 2; // channel count
-        data.setUint32(index, sampleRate, true); index += 4; // sample rate
-        data.setUint32(index, sampleRate * bytesPerSample * wavChannelCount, true); index += 4; // bytes per second
-        data.setUint16(index, bytesPerSample * wavChannelCount, true); index += 2; // block align
-        data.setUint16(index, bitsPerSample, true); index += 2; // bits per sample
-        data.setUint32(index, 0x64617461, false); index += 4;
-        data.setUint32(index, sampleCount * bytesPerSample, true); index += 4;
-
-        if (bytesPerSample > 1) {
-            // usually samples are signed. 
-            const range: number = (1 << (bitsPerSample - 1)) - 1;
-            for (let i: number = 0; i < sampleFrames; i++) {
-                let valL: number = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesL[i])) * range);
-                let valR: number = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesR[i])) * range);
-                if (bytesPerSample == 2) {
-                    data.setInt16(index, valL, true); index += 2;
-                    data.setInt16(index, valR, true); index += 2;
-                } else if (bytesPerSample == 4) {
-                    data.setInt32(index, valL, true); index += 4;
-                    data.setInt32(index, valR, true); index += 4;
-                } else {
-                    throw new Error("unsupported sample size");
+            const render = (): void => {
+                if (this.audioJob !== activeJob) return;
+                try {
+                    const left = new Float32Array(blockFrames);
+                    const right = new Float32Array(blockFrames);
+                    const frames = synth.synthesize(left, right, blockFrames, true, activeJob.endBar);
+                    if (frames > 0) file.append(left, right, frames);
+                    activeJob.renderedFrames += frames;
+                    if (synth.getCurrentBar() === activeJob.endBar) {
+                        const blob = file.finish();
+                        if (file.clippedFrames > 0) {
+                            window.alert("The audio clipped at full scale in " + file.clippedFrames
+                                + " sample frames. Lower the song’s master gain for a cleaner export.");
+                        }
+                        save(blob, fileName);
+                        this._close();
+                        return;
+                    }
+                    if (frames !== blockFrames) throw new Error("Playback stopped before the end of the selected bars.");
+                    const percent = Math.min(99, Math.floor(100 * activeJob.renderedFrames / activeJob.estimatedFrames));
+                    if (Number.isFinite(percent) && percent >= 0) {
+                        this._outputProgressBar.style.width = percent + "%";
+                        this._outputProgressLabel.innerText = percent + "%";
+                    }
+                    setTimeout(render, 0);
+                } catch (error) {
+                    this._audioExportFailed(error);
                 }
-            }
-        } else {
-            // 8 bit samples are a special case: they are unsigned.
-            for (let i: number = 0; i < sampleFrames; i++) {
-                let valL: number = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesL[i])) * 127 + 128);
-                let valR: number = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesR[i])) * 127 + 128);
-                data.setUint8(index, valL > 255 ? 255 : (valL < 0 ? 0 : valL)); index++;
-                data.setUint8(index, valR > 255 ? 255 : (valR < 0 ? 0 : valR)); index++;
-            }
+            };
+            setTimeout(render, 0);
+        } catch (error) {
+            if (this.audioJob === job) this._audioExportFailed(error);
         }
-
-        const blob: Blob = new Blob([arrayBuffer], { type: "audio/wav" });
-        save(blob, this._fileName.value.trim() + ".wav");
-
-        this._close();
     }
 
-    private _exportToMp3Finish(): void {
-        const whenEncoderIsAvailable = (): void => {
-
-            const lamejs: any = (<any>window)["lamejs"];
-            const channelCount: number = 2;
-            const kbps: number = 192;
-            const sampleBlockSize: number = 1152;
-            const mp3encoder: any = new lamejs.Mp3Encoder(channelCount, this.synth.samplesPerSecond, kbps);
-            const mp3Data: any[] = [];
-
-            const left: Int16Array = new Int16Array(this.recordedSamplesL.length);
-            const right: Int16Array = new Int16Array(this.recordedSamplesR.length);
-            const range: number = (1 << 15) - 1;
-            for (let i: number = 0; i < this.recordedSamplesL.length; i++) {
-                left[i] = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesL[i])) * range);
-                right[i] = Math.floor(Math.max(-1, Math.min(1, this.recordedSamplesR[i])) * range);
-            }
-
-            for (let i: number = 0; i < left.length; i += sampleBlockSize) {
-                const leftChunk: Int16Array = left.subarray(i, i + sampleBlockSize);
-                const rightChunk: Int16Array = right.subarray(i, i + sampleBlockSize);
-                const mp3buf: any = mp3encoder.encodeBuffer(leftChunk, rightChunk);
-                if (mp3buf.length > 0) mp3Data.push(mp3buf);
-            }
-
-            const mp3buf: any = mp3encoder.flush();
-            if (mp3buf.length > 0) mp3Data.push(mp3buf);
-
-            const blob: Blob = new Blob(mp3Data, { type: "audio/mp3" });
-            save(blob, this._fileName.value.trim() + ".mp3");
-            this._close();
-        }
-
-        if ("lamejs" in window) {
-            whenEncoderIsAvailable();
-        } else {
-            var script = document.createElement("script");
-            script.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.0/lame.min.js";
-            script.onload = whenEncoderIsAvailable;
-            document.head.appendChild(script);
-        }
+    private _audioExportFailed(error: unknown): void {
+        this.audioJob = null;
+        this.outputStarted = false;
+        this._outputProgressBar.style.width = "0%";
+        this._outputProgressLabel.innerText = "0%";
+        window.alert(error instanceof Error ? error.message : "Audio export failed.");
     }
 
     private _exportToMidi(): void {
@@ -475,12 +354,11 @@ export class ExportPrompt implements Prompt {
         const midiTicksPerBeepBoxTick: number = 2;
         const midiTicksPerBeat: number = midiTicksPerBeepBoxTick * Config.ticksPerPart * Config.partsPerBeat;
         const midiTicksPerPart: number = midiTicksPerBeepBoxTick * Config.ticksPerPart;
-        const secondsPerMinute: number = 60;
-        const microsecondsPerMinute: number = secondsPerMinute * 1000000;
-        const beatsPerMinute: number = song.getBeatsPerMinute();
-        const microsecondsPerBeat: number = Math.round(microsecondsPerMinute / beatsPerMinute);
-        //const secondsPerMidiTick: number = secondsPerMinute / (midiTicksPerBeat * beatsPerMinute);
-        const midiTicksPerBar: number = midiTicksPerBeat * song.beatsPerBar;
+        const partsPerBar: number = Math.round(Config.partsPerBeat * song.beatsPerBar);
+        const midiTicksPerBar: number = midiTicksPerPart * partsPerBar;
+        const signature = song.meterProfile ? meterSignature(song.meterProfile) : { numerator: song.beatsPerBar, denominator: 4, groups: [] };
+        const evenlyGrouped: boolean = signature.groups.length > 1 && signature.groups.every(group => group == signature.groups[0]);
+        const clocksPerClick: number = evenlyGrouped ? 96 * signature.groups[0] / signature.denominator : 24;
         const pitchBendRange: number = 24;
         const defaultNoteVelocity: number = 90;
 
@@ -501,19 +379,90 @@ export class ExportPrompt implements Prompt {
             }
         }
 
-        const tracks = [{ isMeta: true, channel: -1, midiChannel: -1, isNoise: false, isDrumset: false }];
-        let midiChannelCounter: number = 0;
-        let foundADrumset: boolean = false;
-        for (let channel: number = 0; channel < this._doc.song.pitchChannelCount + this._doc.song.noiseChannelCount; channel++) {
-            if (!foundADrumset && this._doc.song.channels[channel].instruments[0].type == InstrumentType.drumset) {
-                tracks.push({ isMeta: false, channel: channel, midiChannel: 9, isNoise: true, isDrumset: true });
-                foundADrumset = true; // There can only be one drumset channel, and it's always channel 9 (seen as 10 in most UIs). :/
-            } else {
-                if (midiChannelCounter >= 16) continue; // The MIDI standard only supports 16 channels.
-                tracks.push({ isMeta: false, channel: channel, midiChannel: midiChannelCounter++, isNoise: this._doc.song.getChannelIsNoise(channel), isDrumset: false });
-                if (midiChannelCounter == 9) midiChannelCounter++; // skip midi drum channel.
-            }
+        function patternInstruments(channel: number, pattern: Pattern): readonly number[] {
+            if (song.patternInstruments) return pattern.instruments;
+            return song.layeredInstruments ? song.channels[channel].instruments.map((_, index) => index) : [0];
         }
+
+        function melodicInstruments(channel: number, pattern: Pattern): number[] {
+            return patternInstruments(channel, pattern).filter(index => song.channels[channel].instruments[index].type != InstrumentType.drumset);
+        }
+
+        // Keep the existing drum-row mapping for General MIDI percussion.
+        const drumsetMap: readonly number[] = [36, 41, 45, 48, 40, 39, 59, 49, 46, 55, 69, 54];
+        const drumHits: { start: number, end: number, pitch: number, velocity: number }[] = [];
+        const tracks = [{ isMeta: true, channel: -1, midiChannel: -1, isNoise: false, isDrumset: false }];
+        const omittedTracks: string[] = [];
+        const layeredTracks: string[] = [];
+        let midiChannelCounter: number = 0;
+        for (let channel: number = 0; channel < song.pitchChannelCount + song.noiseChannelCount; channel++) {
+            const source = song.channels[channel];
+            if (source.muted) continue;
+            let hasMelodicNotes: boolean = false;
+            let hasMelodicLayers: boolean = false;
+            for (const [barIndex, bar] of unrolledBars.entries()) {
+                const pattern: Pattern | null = song.getPattern(channel, bar);
+                if (pattern == null || pattern.notes.length == 0) continue;
+                const barStart: number = barIndex * midiTicksPerBar;
+                const instruments: readonly number[] = patternInstruments(channel, pattern);
+                let melodicCount: number = 0;
+                for (const index of instruments) {
+                    const instrument = source.instruments[index];
+                    if (instrument.type != InstrumentType.drumset) {
+                        melodicCount++;
+                        continue;
+                    }
+                    const volume: number = volumeMultToMidiVolume(Synth.instrumentVolumeToVolumeMult(instrument.volume)) / 100;
+                    if (volume <= 0) continue;
+                    for (const note of pattern.notes) {
+                        const interval: number = note.pickMainInterval();
+                        const velocity: number = Math.max(1, Math.min(127, Math.round(defaultNoteVelocity * volume * note.pins[0].size / Config.noteSizeMax)));
+                        for (const row of note.pitches) {
+                            const pitch: number = drumsetMap[Math.max(0, Math.min(drumsetMap.length - 1, row + interval))];
+                            drumHits.push({ start: barStart + note.start * midiTicksPerPart, end: barStart + note.end * midiTicksPerPart, pitch, velocity });
+                        }
+                    }
+                }
+                hasMelodicNotes ||= melodicCount > 0;
+                hasMelodicLayers ||= melodicCount > 1;
+            }
+            if (!hasMelodicNotes) continue;
+            const name: string = source.name.trim() || "Track " + (channel + 1);
+            if (midiChannelCounter >= 16) {
+                omittedTracks.push(name);
+                continue;
+            }
+            if (hasMelodicLayers) layeredTracks.push(name);
+            tracks.push({ isMeta: false, channel, midiChannel: midiChannelCounter++, isNoise: song.getChannelIsNoise(channel), isDrumset: false });
+            if (midiChannelCounter == 9) midiChannelCounter++;
+        }
+
+        // MIDI channel 10 has a single note state per drum key. Merge simultaneous
+        // duplicates and end a held hit before a later attack on that same key.
+        drumHits.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+        const mergedDrums: typeof drumHits = [];
+        const lastDrumByPitch = new Map<number, typeof drumHits[0]>();
+        let drumConflicts: number = 0;
+        for (const hit of drumHits) {
+            const previous = lastDrumByPitch.get(hit.pitch);
+            if (previous != null && previous.end > hit.start) {
+                drumConflicts++;
+                if (previous.start == hit.start) {
+                    previous.end = Math.max(previous.end, hit.end);
+                    previous.velocity = Math.max(previous.velocity, hit.velocity);
+                    continue;
+                }
+                previous.end = hit.start;
+            }
+            lastDrumByPitch.set(hit.pitch, hit);
+            mergedDrums.push(hit);
+        }
+        if (mergedDrums.length > 0) tracks.push({ isMeta: false, channel: -1, midiChannel: 9, isNoise: true, isDrumset: true });
+
+        const warnings: string[] = [];
+        if (omittedTracks.length > 0) warnings.push("MIDI has 15 melodic channels. Omitted tracks: " + omittedTracks.join(", ") + ".");
+        if (layeredTracks.length > 0) warnings.push("Only the first melodic layer was exported for: " + layeredTracks.join(", ") + ".");
+        if (drumConflicts > 0) warnings.push(drumConflicts + " overlapping percussion hit(s) on the same MIDI key were merged or retriggered.");
 
         const writer: ArrayBufferWriter = new ArrayBufferWriter(1024);
         writer.writeUint32(MidiChunkType.header);
@@ -556,17 +505,11 @@ export class ExportPrompt implements Prompt {
 
                 writeEventTime(0);
                 writer.writeUint8(MidiEventType.meta);
-                writer.writeMidi7Bits(MidiMetaEventMessage.tempo);
-                writer.writeMidiVariableLength(3); // Tempo message length is 3 bytes.
-                writer.writeUint24(microsecondsPerBeat); // Tempo in microseconds per "quarter" note, commonly known as a "beat"
-
-                writeEventTime(0);
-                writer.writeUint8(MidiEventType.meta);
                 writer.writeMidi7Bits(MidiMetaEventMessage.timeSignature);
                 writer.writeMidiVariableLength(4); // Time signature message length is 4 bytes.
-                writer.writeUint8(song.beatsPerBar); // numerator.
-                writer.writeUint8(2); // denominator exponent in 2^E. 2^2 = 4, and we will always use "quarter" notes.
-                writer.writeUint8(24); // MIDI Clocks per metronome tick (should match beats), standard is 24
+                writer.writeUint8(signature.numerator);
+                writer.writeUint8(Math.log2(signature.denominator));
+                writer.writeUint8(clocksPerClick); // 24 MIDI clocks per quarter note.
                 writer.writeUint8(8); // number of 1/32 notes per 24 MIDI Clocks, standard is 8, meaning 24 clocks per "quarter" note.
 				let tempScale = song.scale == Config.scales.dictionary["Custom"].index ? song.scaleCustom : Config.scales[song.scale].flags;
                 const isMinor: boolean = tempScale[3] && !tempScale[4];
@@ -583,29 +526,54 @@ export class ExportPrompt implements Prompt {
                 writer.writeInt8(numSharps); // See above calculation. Assumes scale is diatonic. :/
                 writer.writeUint8(isMinor ? 1 : 0); // 0: major, 1: minor
 
-                if (this._enableIntro.checked) barStartTime += midiTicksPerBar * song.loopStart;
-                writeEventTime(barStartTime);
-                writer.writeUint8(MidiEventType.meta);
-                writer.writeMidi7Bits(MidiMetaEventMessage.marker);
-                writer.writeMidiAscii("Loop Start");
-
-                for (let loopIndex: number = 0; loopIndex < parseInt(this._loopDropDown.value); loopIndex++) {
-                    barStartTime += midiTicksPerBar * song.loopLength;
-                    writeEventTime(barStartTime);
-                    writer.writeUint8(MidiEventType.meta);
-                    writer.writeMidi7Bits(MidiMetaEventMessage.marker);
-                    writer.writeMidiAscii(loopIndex < Number(this._loopDropDown.value) - 1 ? "Loop Repeat" : "Loop End");
+                const introBars: number = this._enableIntro.checked ? song.loopStart : 0;
+                const loopCount: number = Number(this._loopDropDown.value);
+                const events: { tick: number, bpm?: number, marker?: string }[] =
+                    getMidiTempoEvents(song, unrolledBars, partsPerBar).map(({part, bpm}) => ({ tick: part * midiTicksPerPart, bpm }));
+                events.push({ tick: introBars * midiTicksPerBar, marker: "Loop Start" });
+                for (let repeat: number = 1; repeat <= loopCount; repeat++) {
+                    events.push({
+                        tick: (introBars + repeat * song.loopLength) * midiTicksPerBar,
+                        marker: repeat < loopCount ? "Loop Repeat" : "Loop End",
+                    });
                 }
+                events.sort((a, b) => a.tick - b.tick);
+                for (const event of events) {
+                    writeEventTime(event.tick);
+                    writer.writeUint8(MidiEventType.meta);
+                    if (event.bpm != null) {
+                        writer.writeMidi7Bits(MidiMetaEventMessage.tempo);
+                        writer.writeMidiVariableLength(3);
+                        writer.writeUint24(Math.round(60000000 / event.bpm));
+                    } else {
+                        writer.writeMidi7Bits(MidiMetaEventMessage.marker);
+                        writer.writeMidiAscii(event.marker!);
+                    }
+                }
+                barStartTime = midiTicksPerBar * unrolledBars.length;
 
-                if (this._enableOutro.checked) barStartTime += midiTicksPerBar * (song.barCount - song.loopStart - song.loopLength);
-                if (barStartTime != midiTicksPerBar * unrolledBars.length) throw new Error("Miscalculated number of bars.");
-
+            } else if (isDrumset) {
+                writeEventTime(0);
+                writer.writeUint8(MidiEventType.meta);
+                writer.writeMidi7Bits(MidiMetaEventMessage.trackName);
+                writer.writeMidiAscii("Percussion");
+                const events: { time: number, on: boolean, pitch: number, velocity: number }[] = [];
+                for (const hit of mergedDrums) {
+                    events.push({ time: hit.start, on: true, pitch: hit.pitch, velocity: hit.velocity });
+                    events.push({ time: hit.end, on: false, pitch: hit.pitch, velocity: 0 });
+                }
+                events.sort((a, b) => a.time - b.time || Number(a.on) - Number(b.on) || a.pitch - b.pitch);
+                for (const event of events) {
+                    writeEventTime(event.time);
+                    writer.writeUint8((event.on ? MidiEventType.noteOn : MidiEventType.noteOff) | midiChannel);
+                    writer.writeMidi7Bits(event.pitch);
+                    writer.writeMidi7Bits(event.velocity);
+                }
+                barStartTime = midiTicksPerBar * unrolledBars.length;
             } else {
-                // For remaining tracks, set up the instruments and write the notes:
+                // Melodic tracks retain independent program, expression and pitch bend.
 
-                let channelName: string = isNoise
-                    ? "noise channel " + channel
-                    : "pitch channel " + channel;
+                const channelName: string = (isNoise ? "noise channel " : "pitch channel ") + channel;
                 writeEventTime(0);
                 writer.writeUint8(MidiEventType.meta);
                 writer.writeMidi7Bits(MidiMetaEventMessage.trackName);
@@ -631,41 +599,20 @@ export class ExportPrompt implements Prompt {
                         writer.writeMidi7Bits(MidiMetaEventMessage.instrumentName);
                         writer.writeMidiAscii("Instrument " + (instrumentIndex + 1));
 
-                        if (!isDrumset) {
-                            let instrumentProgram: number = 81; // default to sawtooth wave. 
-
-                            if (preset != null && preset.midiProgram != undefined) {
-                                instrumentProgram = preset.midiProgram;
-                            } else if (instrument.type == InstrumentType.drumset) {
-                                // The first BeepBox drumset channel is handled as a Midi drumset channel and doesn't need a program, but any subsequent drumsets will just be set to taiko.
-                                instrumentProgram = 116; // taiko
-                            } else {
-                                if (instrument.type == InstrumentType.noise || instrument.type == InstrumentType.spectrum) {
-                                    if (isNoise) {
-                                        instrumentProgram = 116; // taiko
-                                    } else {
-                                        instrumentProgram = 75; // pan flute
-                                    }
-                                } else if (instrument.type == InstrumentType.chip) {
-                                    if (ExportPrompt.midiChipInstruments.length > instrument.chipWave) {
-                                        instrumentProgram = ExportPrompt.midiChipInstruments[instrument.chipWave];
-                                    }
-                                } else if (instrument.type == InstrumentType.pwm || instrument.type == InstrumentType.fm || instrument.type == InstrumentType.harmonics) {
-                                    instrumentProgram = 81; // sawtooth
-                                } else if (instrument.type == InstrumentType.pickedString) {
-                                    instrumentProgram = 0x19; // steel guitar
-                                } else if (instrument.type == InstrumentType.customChipWave) {
-                                    instrumentProgram = 81; // sawtooth
-                                } else {
-                                    throw new Error("Unrecognized instrument type.");
-                                }
-                            }
-
-                            // Program (instrument) change event:
-                            writeEventTime(barStartTime);
-                            writer.writeUint8(MidiEventType.programChange | midiChannel);
-                            writer.writeMidi7Bits(instrumentProgram);
+                        let instrumentProgram: number = 81; // Sawtooth is the fallback.
+                        if (preset?.midiProgram != null) {
+                            instrumentProgram = preset.midiProgram;
+                        } else if (instrument.type == InstrumentType.noise || instrument.type == InstrumentType.spectrum) {
+                            instrumentProgram = isNoise ? 116 : 75;
+                        } else if (instrument.type == InstrumentType.chip) {
+                            instrumentProgram = ExportPrompt.midiChipInstruments[instrument.chipWave] ?? instrumentProgram;
+                        } else if (instrument.type == InstrumentType.pickedString) {
+                            instrumentProgram = 0x19;
                         }
+
+                        writeEventTime(barStartTime);
+                        writer.writeUint8(MidiEventType.programChange | midiChannel);
+                        writer.writeMidi7Bits(instrumentProgram);
 
                         // Instrument volume:
                         writeEventTime(barStartTime);
@@ -678,12 +625,6 @@ export class ExportPrompt implements Prompt {
                         writeControlEvent(MidiControlEventMessage.panMSB, Math.min(0x7f, Math.round(instrumentPan)));
                     }
                 }
-                if (song.getPattern(channel, 0) == null) {
-                    // Go ahead and apply the instrument settings at the beginning of the channel
-                    // even if a bar doesn't kick in until later.
-                    writeInstrumentSettings(0);
-                }
-
                 let prevPitchBend: number = defaultMidiPitchBend;
                 let prevExpression: number = defaultMidiExpression;
                 let shouldResetExpressionAndPitchBend: boolean = false;
@@ -691,12 +632,12 @@ export class ExportPrompt implements Prompt {
                 const channelRoot: number = isNoise ? Config.spectrumBasePitch : Config.keys[song.key].basePitch;
                 const intervalScale: number = isNoise ? Config.noiseInterval : 1;
 
-                for (const bar of unrolledBars) {
+                let continuation: { pitches: number[], offset: number } | null = null;
+                for (const [barIndex, bar] of unrolledBars.entries()) {
                     const pattern: Pattern | null = song.getPattern(channel, bar);
-
-                    if (pattern != null) {
-
-                        const instrumentIndex: number = pattern.instruments[0]; // Don't bother trying to export multiple instruments per pattern to midi, just pick the first one.
+                    const instrumentIndex: number | undefined = pattern == null ? undefined : melodicInstruments(channel, pattern)[0];
+                    if (pattern != null && pattern.notes.length > 0 && instrumentIndex != null) {
+                        const nextPattern: Pattern | null = barIndex + 1 < unrolledBars.length ? song.getPattern(channel, unrolledBars[barIndex + 1]) : null;
                         const instrument: Instrument = song.channels[channel].instruments[instrumentIndex];
                         const preset: Preset | null = EditorConfig.valueToPreset(instrument.preset);
                         writeInstrumentSettings(instrumentIndex);
@@ -721,40 +662,27 @@ export class ExportPrompt implements Prompt {
                             let pinTime: number = noteStartTime;
                             let pinSize: number = note.pins[0].size;
                             let pinInterval: number = note.pins[0].interval;
-                            const prevPitches: number[] = [-1, -1, -1, -1];
+                            const tiedFromPrevious: boolean = continuation != null;
+                            const prevPitches: number[] = continuation?.pitches ?? [-1, -1, -1, -1];
                             const nextPitches: number[] = [-1, -1, -1, -1];
                             const toneCount: number = Math.min(polyphony, note.pitches.length);
-                            const velocity: number = isDrumset ? Math.max(1, Math.round(defaultNoteVelocity * note.pins[0].size / Config.noteSizeMax)) : defaultNoteVelocity;
+                            const velocity: number = defaultNoteVelocity;
 
                             // The maximum midi pitch bend range is +/- 24 semitones from the base pitch. 
                             // To make the most of this, choose a base pitch that is within 24 semitones from as much of the note as possible.
                             // This may involve offsetting this base pitch from BeepBox's note pitch.
-                            let mainInterval: number = note.pickMainInterval();
-                            let pitchOffset: number = mainInterval * intervalScale;
-                            if (!isDrumset) {
+                            let pitchOffset: number = continuation?.offset ?? note.pickMainInterval() * intervalScale;
+                            if (!tiedFromPrevious) {
                                 let maxPitchOffset: number = pitchBendRange;
                                 let minPitchOffset: number = -pitchBendRange;
                                 for (let pinIndex: number = 1; pinIndex < note.pins.length; pinIndex++) {
-                                    const interval = note.pins[pinIndex].interval * intervalScale;
+                                    const interval: number = note.pins[pinIndex].interval * intervalScale;
                                     maxPitchOffset = Math.min(maxPitchOffset, interval + pitchBendRange);
                                     minPitchOffset = Math.max(minPitchOffset, interval - pitchBendRange);
                                 }
-                                /*
-                                // I'd like to be able to use pitch bend to implement arpeggio, but the "custom inverval" setting in chip instruments combines arpeggio in one tone with another flat tone, and midi can't selectively apply arpeggio to one out of two simultaneous tones. Also it would be hard to reimport. :/
-                                if (usesArpeggio && note.pitches.length > polyphony) {
-                                    let lowestArpeggioOffset: number = 0;
-                                    let highestArpeggioOffset: number = 0;
-                                    const basePitch: number = note.pitches[toneCount - 1];
-                                    for (let pitchIndex: number = toneCount; pitchIndex < note.pitches.length; pitchIndex++) {
-                                        lowestArpeggioOffset = Math.min(note.pitches[pitchIndex] - basePitch);
-                                        highestArpeggioOffset = Math.max(note.pitches[pitchIndex] - basePitch);
-                                    }
-                                    maxPitchOffset -= lowestArpeggioOffset;
-                                    minPitchOffset += lowestArpeggioOffset;
-                                }
-                                */
                                 pitchOffset = Math.min(maxPitchOffset, Math.max(minPitchOffset, pitchOffset));
                             }
+                            continuation = null;
 
                             for (let pinIndex: number = 1; pinIndex < note.pins.length; pinIndex++) {
                                 const nextPinTime: number = noteStartTime + note.pins[pinIndex].time * midiTicksPerPart;
@@ -781,49 +709,28 @@ export class ExportPrompt implements Prompt {
                                         prevPitchBend = pitchBend;
                                     }
 
-                                    if (expression != prevExpression && !isDrumset) {
+                                    if (expression != prevExpression) {
                                         writeEventTime(midiTickTime);
                                         writeControlEvent(MidiControlEventMessage.expressionMSB, expression);
                                         prevExpression = expression;
                                     }
 
-                                    const noteStarting: boolean = midiTickTime == noteStartTime;
+                                    const noteStarting: boolean = midiTickTime == noteStartTime && !tiedFromPrevious;
                                     for (let toneIndex: number = 0; toneIndex < toneCount; toneIndex++) {
                                         let nextPitch: number = note.pitches[toneIndex];
-                                        if (isDrumset) {
-                                            nextPitch += mainInterval;
-                                            const drumsetMap: number[] = [
-                                                36, // Bass Drum 1
-                                                41, // Low Floor Tom
-                                                45, // Low Tom
-                                                48, // Hi-Mid Tom
-                                                40, // Electric Snare
-                                                39, // Hand Clap
-                                                59, // Ride Cymbal 2
-                                                49, // Crash Cymbal 1
-                                                46, // Open Hi-Hat
-                                                55, // Splash Cymbal
-                                                69, // Cabasa
-                                                54, // Tambourine
-                                            ];
-                                            if (nextPitch < 0 || nextPitch >= drumsetMap.length) throw new Error("Could not find corresponding drumset pitch. " + nextPitch);
-                                            nextPitch = drumsetMap[nextPitch];
-                                        } else {
-                                            if (usesArpeggio && note.pitches.length > toneIndex + 1 && toneIndex == toneCount - 1) {
-                                                const midiTicksSinceBeat = (midiTickTime - barStartTime) % midiTicksPerBeat;
-                                                const midiTicksPerArpeggio = Config.ticksPerArpeggio * midiTicksPerPart / Config.ticksPerPart;
-                                                const arpeggio: number = Math.floor(midiTicksSinceBeat / midiTicksPerArpeggio);
-                                                nextPitch = note.pitches[toneIndex + getArpeggioPitchIndex(note.pitches.length - toneIndex, instrument.fastTwoNoteArp, arpeggio)];
-                                            }
-                                            nextPitch = channelRoot + nextPitch * intervalScale + pitchOffset + (isNoise ? 0 : instrument.octaveOffset * 12);
-                                            if (preset != null && preset.midiSubharmonicOctaves != undefined) {
-                                                nextPitch += 12 * preset.midiSubharmonicOctaves;
-                                            } else if (isNoise) {
-                                                nextPitch += 12 * (+EditorConfig.presetCategories.dictionary["Drum Presets"].presets.dictionary["taiko drum"].midiSubharmonicOctaves!);
-                                            }
-
-                                            if (isNoise) nextPitch *= 2;
+                                        if (usesArpeggio && note.pitches.length > toneIndex + 1 && toneIndex == toneCount - 1) {
+                                            const synthTick: number = Math.floor(midiTickTime / midiTicksPerBeepBoxTick);
+                                            const speed: number = Config.arpSpeedScale[instrument.arpeggioSpeed] ?? 1;
+                                            const arpeggio: number = Math.floor(synthTick * speed / Config.ticksPerArpeggio);
+                                            nextPitch = note.pitches[toneIndex + getArpeggioPitchIndex(note.pitches.length - toneIndex, instrument.fastTwoNoteArp, arpeggio)];
                                         }
+                                        nextPitch = channelRoot + nextPitch * intervalScale + pitchOffset + (isNoise ? 0 : instrument.octaveOffset * 12);
+                                        if (preset?.midiSubharmonicOctaves != null) {
+                                            nextPitch += 12 * preset.midiSubharmonicOctaves;
+                                        } else if (isNoise) {
+                                            nextPitch += 12 * (+EditorConfig.presetCategories.dictionary["Drum Presets"].presets.dictionary["taiko drum"].midiSubharmonicOctaves!);
+                                        }
+                                        if (isNoise) nextPitch *= 2;
                                         nextPitch = Math.max(0, Math.min(127, nextPitch));
                                         nextPitches[toneIndex] = nextPitch;
 
@@ -851,19 +758,30 @@ export class ExportPrompt implements Prompt {
                                 pinInterval = nextPinInterval;
                             }
 
-							const noteEndTime: number = barStartTime + note.end * midiTicksPerPart;
-							
-							// End all tones.
-							for (let toneIndex: number = 0; toneIndex < toneCount; toneIndex++) {
-								// TODO: If the note at the start of the next pattern has
-								// continuesLastPattern and has the same chord, it ought to extend
-								// this previous note.
-								writeEventTime(noteEndTime);
-								writer.writeUint8(MidiEventType.noteOff | midiChannel);
-								writer.writeMidi7Bits(prevPitches[toneIndex]); // pitch
-								writer.writeMidi7Bits(velocity); // velocity
-							}
-							
+                            const nextNote: Note | undefined = nextPattern?.notes[0];
+                            if (noteIndex == pattern.notes.length - 1 && note.end == partsPerBar
+                                && nextPattern != null && nextNote != null && nextNote.start == 0
+                                && nextNote.continuesLastPattern && melodicInstruments(channel, nextPattern)[0] == instrumentIndex
+                                && Synth.adjacentNotesHaveMatchingPitches(note, nextNote)) {
+                                const nextPitchIndices = nextNote.pitches.slice(0, toneCount).map(pitch => note.pitches.indexOf(pitch - pinInterval));
+                                const activeArpeggio = usesArpeggio && note.pitches.length > toneCount;
+                                if (activeArpeggio ? note.pitches.every((pitch, index) => pitch + pinInterval == nextNote.pitches[index])
+                                    : nextPitchIndices.every(index => index >= 0 && index < toneCount)) {
+                                    continuation = {
+                                        pitches: nextPitchIndices.map(index => prevPitches[index]),
+                                        offset: pitchOffset - pinInterval * intervalScale,
+                                    };
+                                }
+                            }
+                            if (continuation == null) {
+                                for (let toneIndex: number = 0; toneIndex < toneCount; toneIndex++) {
+                                    writeEventTime(barStartTime + note.end * midiTicksPerPart);
+                                    writer.writeUint8(MidiEventType.noteOff | midiChannel);
+                                    writer.writeMidi7Bits(prevPitches[toneIndex]);
+                                    writer.writeMidi7Bits(velocity);
+                                }
+                            }
+
 							shouldResetExpressionAndPitchBend = true;
 						}
 					} else {
@@ -902,17 +820,26 @@ export class ExportPrompt implements Prompt {
 		}
 		
 		const blob: Blob = new Blob([writer.toCompactArrayBuffer()], {type: "audio/midi"});
+        if (warnings.length > 0) window.alert(warnings.join("\n\n"));
 		save(blob, this._fileName.value.trim() + ".mid");
 		
 		this._close();
 	}
 	
-	private _exportToJson(): void {
-		const jsonObject: Object = this._doc.song.toJsonObject(this._enableIntro.checked, Number(this._loopDropDown.value), this._enableOutro.checked);
-		const jsonString: string = JSON.stringify(jsonObject, null, '\t');
-		const blob: Blob = new Blob([jsonString], {type: "application/json"});
-		save(blob, this._fileName.value.trim() + ".json");
-		this._close();
+    private _exportToJson(): void {
+        const intro: boolean = this._enableIntro.checked;
+        const outro: boolean = this._enableOutro.checked;
+        const repeats: number = this._loopCount;
+        const bars: number = this._doc.synth.getTotalBars(intro, outro, repeats - 1);
+        if (bars > Config.barCountMax) {
+            window.alert("This selection has " + bars + " bars. BetaRox JSON supports up to " + Config.barCountMax + " bars. Reduce the loop count or omit the intro or outro.");
+            return;
+        }
+        const jsonObject: Object = this._doc.song.toJsonObject(intro, repeats, outro);
+        const jsonString: string = JSON.stringify(jsonObject, null, '\t');
+        const blob: Blob = new Blob([jsonString], {type: "application/json"});
+        save(blob, this._fileName.value.trim() + ".json");
+        this._close();
     }
 
     private _previewScore = (): void => {
@@ -925,12 +852,19 @@ export class ExportPrompt implements Prompt {
     }
 
     private _exportToMusicXml(compound: boolean, fine: boolean): void {
-        const profileSignature = this._doc.song.meterProfile ? meterSignature(this._doc.song.meterProfile) : null;
-        const meter = profileSignature ? profileSignature.numerator+"/"+profileSignature.denominator : compound ? (this._doc.song.beatsPerBar*3)+"/8" : this._doc.song.beatsPerBar+"/4";
-        if (!window.confirm("Export simplified sheet music in "+meter+"? Pitched tracks only. Pitch bends, instrument effects and alternative tuning are not represented. Timing is quantized in the exported score; your song stays unchanged.")) return;
         try {
-            const xml = makeMusicXml(this._doc.song, compound, this._enableIntro.checked, Math.max(1, Number(this._loopDropDown.value)||1), this._enableOutro.checked, fine);
-            save(new Blob([xml], {type:"application/vnd.recordare.musicxml+xml"}), this._fileName.value.trim()+".musicxml");
+            const score = makeMusicXml(this._doc.song, compound, this._enableIntro.checked, Math.max(1, Number(this._loopDropDown.value) || 1), this._enableOutro.checked, fine);
+            const summary = ["Export pitched sheet music? Pitch bends, instrument effects, and tuning are omitted."];
+            if (score.adjustedNotes > 0) summary.push("The selected grid changed the timing of " + score.adjustedNotes + " note(s).");
+            if (score.collisions > 0) summary.push("Overlaps after quantization shortened or removed " + score.collisions + " note(s).");
+            if (score.rangeWarnings.length > 0) {
+                summary.push("Natural-range check (nominal preset ranges):\n" + score.rangeWarnings.map(warning => "• " + warning).join("\n"));
+            }
+            if (score.layerWarnings.length > 0) {
+                summary.push("Layer representation:\n" + score.layerWarnings.map(warning => "• " + warning).join("\n"));
+            }
+            if (!window.confirm(summary.join("\n\n"))) return;
+            save(new Blob([score.xml], {type: "application/vnd.recordare.musicxml+xml"}), this._fileName.value.trim() + ".musicxml");
             this._close();
         } catch (error) { window.alert(error instanceof Error ? error.message : "Could not export sheet music."); }
     }

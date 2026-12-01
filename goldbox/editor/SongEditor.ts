@@ -48,6 +48,12 @@ import {oscilascopeCanvas} from "../global/Oscilascope"
 
 const { button, div, input, select, span, optgroup, option, canvas } = HTML;
 
+const effectGroups: ReadonlyArray<readonly [string, readonly EffectType[]]> = [
+    ["Note behavior", [EffectType.transition, EffectType.chord, EffectType.pitchShift, EffectType.detune, EffectType.vibrato]],
+    ["Synthesis", [EffectType.noteFilter]],
+    ["Post effects", [EffectType.distortion, EffectType.bitcrusher, EffectType.panning, EffectType.chorus, EffectType.echo, EffectType.reverb]],
+];
+
 function buildOptions(menu: HTMLSelectElement, items: ReadonlyArray<string | number>): HTMLSelectElement {
     for (let index: number = 0; index < items.length; index++) {
         menu.appendChild(option({ value: index }, items[index]));
@@ -744,6 +750,8 @@ export class SongEditor {
         option({ value: "deleteBars" }, "Delete Selected Bars (⌫)"),
         option({ value: "insertChannel" }, "Insert Channel (" + EditorConfig.ctrlSymbol + "⏎)"),
         option({ value: "deleteChannel" }, "Delete Selected Channels (" + EditorConfig.ctrlSymbol + "⌫)"),
+        option({ value: "channelsUp" }, "Move Selected Channels Up (" + EditorConfig.ctrlSymbol + "↑)"),
+        option({ value: "channelsDown" }, "Move Selected Channels Down (" + EditorConfig.ctrlSymbol + "↓)"),
         option({ value: "selectChannel" }, "Select Channel (⇧A)"),
         option({ value: "selectAll" }, "Select All (A)"),
         option({ value: "duplicatePatterns" }, "Duplicate Reused Patterns (D)"),
@@ -846,7 +854,14 @@ export class SongEditor {
     private readonly _clicklessTransitionRow: HTMLElement = div({ class: "selectRow" }, span({ class: "tip", style: "margin-left:10px;", onclick: () => this._openPrompt("clicklessTransition") }, "Clickless:"), this._clicklessTransitionBox);
     private readonly _transitionDropdownGroup: HTMLElement = div({ class: "editor-controls", style: "display: none;" }, this._clicklessTransitionRow);
 
-    private readonly _effectsSelect: HTMLSelectElement = select(option({ selected: true, disabled: true, hidden: false })); // todo: "hidden" should be true but looks wrong on mac chrome, adds checkmark next to first visible option even though it's not selected. :(
+    private readonly _effectsSelect: HTMLSelectElement = select({ "aria-label": "Instrument effects" },
+        option({ value: "", selected: true, disabled: true }, "Effects ▾"),
+        effectGroups.map(([group, effects]) => optgroup({ label: group },
+            effects.map(effect => option({ value: effect }, Config.effectNames[effect])))),
+    );
+    private _effectToReveal: HTMLElement | null = null;
+    private _capsLockOn = false;
+    private _displayedShortcutMode: boolean | null = null;
     private readonly _eqFilterSimpleButton: HTMLButtonElement = button({ style: "font-size: x-small; width: 50%; height: 40%", class: "no-underline", onclick: () => this._switchEQFilterType(true) }, "simple");
     private readonly _eqFilterAdvancedButton: HTMLButtonElement = button({ style: "font-size: x-small; width: 50%; height: 40%", class: "last-button no-underline", onclick: () => this._switchEQFilterType(false) }, "advanced");
     private readonly _eqFilterTypeRow: HTMLElement = div({ class: "selectRow", style: "padding-top: 4px; margin-bottom: 0px;" }, span({ style: "font-size: x-small;", class: "tip", onclick: () => this._openPrompt("filterType") }, "EQ Filt.Type:"), div({ class: "instrument-bar" }, this._eqFilterSimpleButton, this._eqFilterAdvancedButton));
@@ -990,33 +1005,14 @@ export class SongEditor {
     */
     private readonly _addEnvelopeButton: HTMLButtonElement = button({ type: "button", class: "add-envelope" });
     private readonly _customInstrumentSettingsGroup: HTMLDivElement = div({ class: "editor-controls" },
-        this._panSliderRow,
-        this._panDropdownGroup,
-        this._instrumentOctaveRow,
-        this._chipWaveSelectRow,
-        this._chipNoiseSelectRow,
-        this._customWaveDraw,
-        this._eqFilterTypeRow,
-        this._eqFilterRow,
-        this._eqFilterSimpleCutRow,
-        this._eqFilterSimplePeakRow,
-        this._fadeInOutRow,
-        this._algorithmSelectRow,
-		this._algorithm6OpSelectRow,
-        this._phaseModGroup,
-        this._feedbackRow1,
-		this._feedback6OpRow1,
-        this._feedbackRow2,
-        this._spectrumRow,
-        this._harmonicsRow,
-        this._drumsetGroup,
-        this._pulseWidthRow,
-        this._stringSustainRow,
-        this._unisonSelectRow,
-        div({ style: `padding: 2px 0; margin-left: 2em; display: flex; align-items: center;` },
-            span({ style: `flex-grow: 1; text-align: center;` }, span({ class: "tip", onclick: () => this._openPrompt("effects") }, "Effects")),
-            div({ class: "effects-menu" }, this._effectsSelect),
+        div({ class: "effects-menu" },
+            this._effectsSelect,
+            button({ type: "button", "aria-label": "Effects help",
+                onkeydown: (event: KeyboardEvent) => event.stopPropagation(), onclick: () => this._openPrompt("effects") }, "?"),
         ),
+        div({ class: "instrument-section-label" }, "Note behavior"),
+        this._instrumentOctaveRow,
+        this._fadeInOutRow,
         this._transitionRow,
         this._transitionDropdownGroup,
         this._chordSelectRow,
@@ -1025,14 +1021,37 @@ export class SongEditor {
         this._detuneSliderRow,
         this._vibratoSelectRow,
         this._vibratoDropdownGroup,
+        div({ class: "instrument-section-label" }, "Synthesis"),
+        this._chipWaveSelectRow,
+        this._chipNoiseSelectRow,
+        this._customWaveDraw,
+        this._algorithmSelectRow,
+        this._algorithm6OpSelectRow,
+        this._phaseModGroup,
+        this._feedbackRow1,
+        this._feedback6OpRow1,
+        this._feedbackRow2,
+        this._spectrumRow,
+        this._harmonicsRow,
+        this._drumsetGroup,
+        this._pulseWidthRow,
+        this._stringSustainRow,
+        this._unisonSelectRow,
         this._noteFilterTypeRow,
         this._noteFilterRow,
         this._noteFilterSimpleCutRow,
         this._noteFilterSimplePeakRow,
+        div({ class: "instrument-section-label" }, "Post effects"),
         this._distortionRow,
         this._aliasingRow,
         this._bitcrusherQuantizationRow,
         this._bitcrusherFreqRow,
+        this._eqFilterTypeRow,
+        this._eqFilterRow,
+        this._eqFilterSimpleCutRow,
+        this._eqFilterSimplePeakRow,
+        this._panSliderRow,
+        this._panDropdownGroup,
         this._chorusRow,
         this._echoSustainRow,
         this._echoDelayRow,
@@ -1413,6 +1432,7 @@ export class SongEditor {
         this._chipNoiseSelect.addEventListener("change", this._whenSetNoiseWave);
         this._transitionSelect.addEventListener("change", this._whenSetTransition);
         this._effectsSelect.addEventListener("change", this._whenSetEffects);
+        this._effectsSelect.addEventListener("keydown", event => event.stopPropagation());
         this._unisonSelect.addEventListener("change", this._whenSetUnison);
         this._chordSelect.addEventListener("change", this._whenSetChord);
         this._vibratoSelect.addEventListener("change", this._whenSetVibrato);
@@ -1872,7 +1892,8 @@ export class SongEditor {
 
     public whenUpdated = (): void => {
         const prefs: Preferences = this._doc.prefs;
-        this._muteEditor.container.style.display = prefs.enableChannelMuting ? "" : "none";
+        this._updateShortcutLabels();
+        this._muteEditor.render();
         const trackBounds: DOMRect = this._trackVisibleArea.getBoundingClientRect();
         this._doc.trackVisibleBars = Math.max(1, Math.floor((trackBounds.width - this._trackControls.offsetWidth) / this._doc.getBarWidth()));
         this._doc.trackVisibleChannels = Math.floor((trackBounds.bottom - trackBounds.top - 30) / this._doc.getChannelHeight());
@@ -1883,7 +1904,6 @@ export class SongEditor {
             }
         }
         this._barScrollBar.render();
-        this._muteEditor.render();
         this._trackEditor.render();
 
         if (document.activeElement != this._patternEditor.modDragValueLabel && this._patternEditor.editingModLabel) {
@@ -1941,7 +1961,7 @@ export class SongEditor {
             (prefs.enableChannelMuting ? "✓ " : "　") + "Enable Channel Muting",
             (prefs.displayBrowserUrl ? "✓ " : "　") + "Display Song Data in URL",
             (prefs.displayVolumeBar ? "✓ " : "　") + "Show Playback Volume",
-            "　Meter and Grouping... (G)",
+            "　Meter and Grouping... (" + (this._needControlForShortcuts ? EditorConfig.ctrlSymbol : "") + "G)",
             "　Set Layout...",
             "　Set Theme...",
             "　Set Up Note Recording...",
@@ -1958,16 +1978,11 @@ export class SongEditor {
         const activeElement: Element | null = document.activeElement;
         const colors: ChannelColors = ColorConfig.getChannelColor(this._doc.song, this._doc.channel);
 
-        for (let i: number = this._effectsSelect.childElementCount - 1; i < Config.effectOrder.length; i++) {
-            this._effectsSelect.appendChild(option({ value: i }));
-        }
-        this._effectsSelect.selectedIndex = -1;
-        for (let i: number = 0; i < Config.effectOrder.length; i++) {
-            let effectFlag: number = Config.effectOrder[i];
-            const selected: boolean = ((instrument.effects & (1 << effectFlag)) != 0);
-            const label: string = (selected ? "✓ " : "　") + Config.effectNames[effectFlag];
-            const option: HTMLOptionElement = <HTMLOptionElement>this._effectsSelect.children[i + 1];
-            if (option.textContent != label) option.textContent = label;
+        for (const effectOption of Array.from(this._effectsSelect.options).slice(1)) {
+            const effect = Number(effectOption.value);
+            const enabled = (instrument.effects & (1 << effect)) !== 0;
+            const text = (enabled ? "✓ " : "") + Config.effectNames[effect];
+            if (effectOption.textContent !== text) effectOption.textContent = text;
         }
 
         if (this._renderedPitchMode != this._doc.song.pitchesPerOctave) {
@@ -2955,13 +2970,9 @@ export class SongEditor {
 
         // When adding effects or envelopes to an instrument in fullscreen modes,
         // auto-scroll the settings areas to ensure the new settings are visible.
-        if (this._doc.addedEffect) {
-            const envButtonRect: DOMRect = this._addEnvelopeButton.getBoundingClientRect();
-            const instSettingsRect: DOMRect = this._instrumentSettingsArea.getBoundingClientRect();
-            const settingsRect: DOMRect = this._settingsArea.getBoundingClientRect();
-            this._instrumentSettingsArea.scrollTop += Math.max(0, envButtonRect.top - (instSettingsRect.top + instSettingsRect.height));
-            this._settingsArea.scrollTop += Math.max(0, envButtonRect.top - (settingsRect.top + settingsRect.height));
-            this._doc.addedEffect = false;
+        if (this._effectToReveal) {
+            this._effectToReveal.scrollIntoView({ block: "nearest", inline: "nearest" });
+            this._effectToReveal = null;
         }
         if (this._doc.addedEnvelope) {
             this._instrumentSettingsArea.scrollTop = this._instrumentSettingsArea.scrollHeight;
@@ -3272,7 +3283,39 @@ export class SongEditor {
         }
     }
 
+    private get _needControlForShortcuts(): boolean {
+        return this._doc.prefs.pressControlForShortcuts !== this._capsLockOn;
+    }
+
+    private _updateShortcutLabels(): void {
+        const useControl = this._needControlForShortcuts;
+        if (this._displayedShortcutMode === useControl) return;
+        this._displayedShortcutMode = useControl;
+        const modifier = useControl ? EditorConfig.ctrlSymbol : "";
+        const shortcuts: { [action: string]: string } = {
+            undo: "Z", redo: "Y", copy: "C", pasteNotes: "V", selectChannel: "⇧A", selectAll: "A",
+            duplicatePatterns: "D", transposeUp: "+ or " + modifier + "⇧+", transposeDown: "- or " + modifier + "⇧-",
+            moveNotesSideways: "W", barCount: "L", channelSettings: "Q", limiterSettings: "⇧L",
+        };
+        for (const menuOption of Array.from(this._editMenu.options)) {
+            const key = shortcuts[menuOption.value];
+            if (key == null) continue;
+            const label = menuOption.text.replace(/ \(.*\)$/, "") + " (" + modifier + key + ")";
+            if (menuOption.text !== label) menuOption.text = label;
+        }
+        const meter = this._optionsMenu.querySelector<HTMLOptionElement>('option[value="beatsPerBar"]')!;
+        meter.text = "　Meter and Grouping... (" + modifier + "G)";
+        this._prevBarButton.title = "Previous Bar (" + modifier + "[)";
+        this._nextBarButton.title = "Next Bar (" + modifier + "])";
+        this._muteEditor.updateShortcutLabels(useControl);
+    }
+
     private _whenKeyPressed = (event: KeyboardEvent): void => {
+        const capsLockOn = event.getModifierState("CapsLock");
+        if (this._capsLockOn !== capsLockOn) {
+            this._capsLockOn = capsLockOn;
+            this._updateShortcutLabels();
+        }
         if (!this._ctrlHeld && !this._shiftHeld && (event.ctrlKey || event.shiftKey) && !this._doc.recordingModulators) this._doc.forgetLastChange();
         this._ctrlHeld = event.ctrlKey;
         this._shiftHeld = event.shiftKey;
@@ -3326,7 +3369,7 @@ export class SongEditor {
             return;
         }
 
-        const needControlForShortcuts: boolean = (this._doc.prefs.pressControlForShortcuts != event.getModifierState("CapsLock"));
+        const needControlForShortcuts = this._needControlForShortcuts;
         const canPlayNotes: boolean = (!event.ctrlKey && !event.metaKey && needControlForShortcuts);
         if (canPlayNotes) this._keyboardLayout.handleKeyEvent(event, true);
 
@@ -3608,7 +3651,7 @@ export class SongEditor {
                 break;
             case 86: // v
                 if (canPlayNotes) break;
-                if ((event.ctrlKey || event.metaKey) && event.shiftKey && !needControlForShortcuts) {
+                if ((event.ctrlKey || event.metaKey) && event.shiftKey) {
                     this._doc.selection.pasteNumbers();
                 } else if (event.shiftKey) {
                     this._pasteInstrument();
@@ -3809,7 +3852,6 @@ export class SongEditor {
 
 
     private _whenKeyReleased = (event: KeyboardEvent): void => {
-        this._muteEditor.onKeyUp(event);
         if (!event.ctrlKey) { // Ctrl
             this._patternEditor.controlMode = false;
         }
@@ -4289,14 +4331,29 @@ export class SongEditor {
     }
 
     private _whenSetEffects = (): void => {
-        const instrument: Instrument = this._doc.song.channels[this._doc.channel].instruments[this._doc.getCurrentInstrument()];
-        const oldValue: number = instrument.effects;
-        const toggleFlag: number = Config.effectOrder[this._effectsSelect.selectedIndex - 1];
-        this._doc.record(new ChangeToggleEffects(this._doc, toggleFlag, null));
-        this._effectsSelect.selectedIndex = 0;
-        if (instrument.effects > oldValue) {
-            this._doc.addedEffect = true;
+        const choice = this._effectsSelect.value;
+        if (choice === "") return;
+        this._effectsSelect.value = "";
+        const effect = Number(choice) as Exclude<EffectType, EffectType.length>;
+        const instrument = this._doc.song.channels[this._doc.channel].instruments[this._doc.getCurrentInstrument()];
+        if ((instrument.effects & (1 << effect)) === 0) {
+            const rows: Record<Exclude<EffectType, EffectType.length>, HTMLElement> = {
+                [EffectType.transition]: this._transitionRow,
+                [EffectType.chord]: this._chordSelectRow,
+                [EffectType.pitchShift]: this._pitchShiftRow,
+                [EffectType.detune]: this._detuneSliderRow,
+                [EffectType.vibrato]: this._vibratoSelectRow,
+                [EffectType.noteFilter]: this._noteFilterTypeRow,
+                [EffectType.distortion]: this._distortionRow,
+                [EffectType.bitcrusher]: this._bitcrusherQuantizationRow,
+                [EffectType.panning]: this._panSliderRow,
+                [EffectType.chorus]: this._chorusRow,
+                [EffectType.echo]: this._echoSustainRow,
+                [EffectType.reverb]: this._reverbRow,
+            };
+            this._effectToReveal = rows[effect];
         }
+        this._doc.record(new ChangeToggleEffects(this._doc, effect, null));
         this._doc.notifier.changed();
     }
 
@@ -4394,6 +4451,12 @@ export class SongEditor {
                 break;
             case "deleteChannel":
                 this._doc.selection.deleteChannel();
+                break;
+            case "channelsUp":
+                this._doc.selection.swapChannels(-1);
+                break;
+            case "channelsDown":
+                this._doc.selection.swapChannels(1);
                 break;
             case "pasteNotes":
                 this._doc.selection.pasteNotes();

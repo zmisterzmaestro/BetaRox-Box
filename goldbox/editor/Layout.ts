@@ -276,12 +276,13 @@ export class Layout {
 		`,
 		"long-br": `\
 			/* Long (BR) layout: song controls and channel labels left, editor center, instrument controls right. */
-			@media (min-width: 0px) {
+			@media (min-width: 1001px) {
 				#beepboxEditorContainer {
 					box-sizing: border-box;
 					width: 100%;
 					min-width: 0;
 					max-width: initial;
+					padding-inline: clamp(0px, calc((100vw - 1001px) / 2), 30px);
 					height: 100vh;
 					overflow: auto;
 				}
@@ -374,7 +375,7 @@ export class Layout {
 					overflow: hidden;
 				}
 				.beepboxEditor .channelLabels {
-					width: calc(var(--br-side-panel-width) - 49px);
+					width: calc(var(--br-side-panel-width) - 57px);
 				}
 				.beepboxEditor .trackContainer {
 					min-width: 0;

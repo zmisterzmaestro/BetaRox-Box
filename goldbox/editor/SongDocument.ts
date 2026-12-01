@@ -12,7 +12,7 @@ import { Preferences } from "./Preferences";
 import { Change } from "./Change";
 import { ChangeNotifier } from "./ChangeNotifier";
 import {ChangeSong, setDefaultInstruments, discardInvalidPatternInstruments, ChangeHoldingModRecording} from "./changes";
-import { MeterProfile, meterDurationParts, normalizeMeterProfile } from "../synth/Meter";
+import { MeterProfile, normalizeMeterProfile } from "../synth/Meter";
 
 interface HistoryState {
 	canUndo: boolean;
@@ -45,7 +45,6 @@ export class SongDocument {
 	public channelScrollPos: number = 0;
 	public prompt: string | null = null;
 	
-	public addedEffect: boolean = false;
 	public addedEnvelope: boolean = false;
 	public currentPatternIsDirty: boolean = false;
 	public recordingModulators: boolean = false;
@@ -78,11 +77,9 @@ export class SongDocument {
 		if (songString == "") {
 			songString = this._getHash();
 		}
-		this.song = new Song(songString);
-		Song.applyMeterProfileFromUrl(this.song, window.location.href);
+		this.song = new Song();
 		const initialState = this._getHistoryState();
-		if (initialState && !this.prefs.displayBrowserUrl) this._applyMeterProfileFromState(initialState);
-		Song.applyMuteStateFromUrl(this.song, window.location.href);
+		this.song.fromBase64String(songString, this.prefs.displayBrowserUrl ? null : normalizeMeterProfile(initialState?.meterProfile));
 		if (songString == "" || songString == undefined) {
 			setDefaultInstruments(this.song);
 			this.song.scale = this.prefs.defaultScale;
@@ -150,30 +147,18 @@ export class SongDocument {
 		}
 	}
 		
-	private _compatibleUrlForState(hash: string): string {
-		const stateSong: Song = new Song(hash);
-		stateSong.meterProfile = this.song.meterProfile;
-		if (stateSong.meterProfile) stateSong.beatsPerBar = meterDurationParts(stateSong.meterProfile) / Config.partsPerBeat;
-		for (let i: number = 0; i < Math.min(stateSong.getChannelCount(), this.song.getChannelCount()); i++) {
-			stateSong.channels[i].muted = this.song.channels[i].muted;
-		}
-		return stateSong.toCompatibleUrl(window.location.href);
-	}
-
-	private _applyMeterProfileFromState(state: HistoryState): void {
-		const profile: MeterProfile | null = normalizeMeterProfile(state.meterProfile);
-		this.song.meterProfile = profile;
-		if (profile) this.song.beatsPerBar = meterDurationParts(profile) / Config.partsPerBeat;
-	}
-
 	public syncMuteStateToUrl(): void {
-		if (!this.prefs.displayBrowserUrl) return;
-		window.history.replaceState(window.history.state, "", this.song.toCompatibleUrl(window.location.href));
+		const state: HistoryState | null = this._getHistoryState();
+		if (!state) return;
+		const hash: string = this.song.toBase64String();
+		this._replaceState(state, hash);
+		this._recovery.saveVersion(this._recoveryUid, this.song.title, hash);
 	}
 
 	private _replaceState(state: HistoryState, hash: string): void {
+		delete state.meterProfile;
 		if (this.prefs.displayBrowserUrl) {
-			window.history.replaceState(state, "", this._compatibleUrlForState(hash));
+			window.history.replaceState(state, "", this.song.toCompatibleUrl(window.location.href));
 		} else {
 			window.sessionStorage.setItem(window.sessionStorage.getItem("currentUndoIndex") || "0", JSON.stringify({state, hash}));
 			window.history.replaceState(null, "", location.pathname);
@@ -182,7 +167,7 @@ export class SongDocument {
 		
 	private _pushState(state: HistoryState, hash: string): void {
 		if (this.prefs.displayBrowserUrl) {
-			window.history.pushState(state, "", this._compatibleUrlForState(hash));
+			window.history.pushState(state, "", this.song.toCompatibleUrl(window.location.href));
 		} else {
 			let currentIndex: number = Number(window.sessionStorage.getItem("currentUndoIndex"));
 			let oldestIndex: number = Number(window.sessionStorage.getItem("oldestUndoIndex"));
@@ -243,8 +228,6 @@ export class SongDocument {
 			this._resetSongRecoveryUid();
 			const state: HistoryState = {canUndo: true, sequenceNumber: this._sequenceNumber, bar: this.bar, channel: this.channel, instrument: this.viewedInstrument[this.channel], recoveryUid: this._recoveryUid, prompt: null, selection: this.selection.toJSON()};
 			new ChangeSong(this, Song.songStringFromUrl(window.location.href));
-			Song.applyMuteStateFromUrl(this.song, window.location.href);
-			Song.applyMeterProfileFromUrl(this.song, window.location.href);
 			this.prompt = state.prompt;
 			if (this.prefs.displayBrowserUrl) {
 				this._replaceState(state, this.song.toBase64String());
@@ -270,10 +253,7 @@ export class SongDocument {
 		this.viewedInstrument[this.channel] = state.instrument;
 		this._sequenceNumber = state.sequenceNumber;
 		this.prompt = state.prompt;
-		new ChangeSong(this, this._getHash());
-		Song.applyMuteStateFromUrl(this.song, window.location.href);
-		if (this.prefs.displayBrowserUrl) Song.applyMeterProfileFromUrl(this.song, window.location.href);
-		else this._applyMeterProfileFromState(state);
+		new ChangeSong(this, this._getHash(), this.prefs.displayBrowserUrl ? null : normalizeMeterProfile(state.meterProfile));
 			
 		this._recoveryUid = state.recoveryUid;
 		this.selection.fromJSON(state.selection);
@@ -365,7 +345,7 @@ export class SongDocument {
 		} else {
 			this._recovery.saveVersion(this._recoveryUid, this.song.title, hash);
 		}
-		let state: HistoryState = {canUndo: true, sequenceNumber: this._sequenceNumber, bar: this.bar, channel: this.channel, instrument: this.viewedInstrument[this.channel], recoveryUid: this._recoveryUid, prompt: this.prompt, selection: this.selection.toJSON(), meterProfile: this.song.meterProfile};
+		let state: HistoryState = {canUndo: true, sequenceNumber: this._sequenceNumber, bar: this.bar, channel: this.channel, instrument: this.viewedInstrument[this.channel], recoveryUid: this._recoveryUid, prompt: this.prompt, selection: this.selection.toJSON()};
 		if (this._stateShouldBePushed) {
 			this._pushState(state, hash);
 		} else {
@@ -402,7 +382,7 @@ export class SongDocument {
 		this.prompt = prompt;
 		const hash: string = this.song.toBase64String();
 		this._sequenceNumber++;
-		const state = {canUndo: true, sequenceNumber: this._sequenceNumber, bar: this.bar, channel: this.channel, instrument: this.viewedInstrument[this.channel], recoveryUid: this._recoveryUid, prompt: this.prompt, selection: this.selection.toJSON(), meterProfile: this.song.meterProfile};
+		const state = {canUndo: true, sequenceNumber: this._sequenceNumber, bar: this.bar, channel: this.channel, instrument: this.viewedInstrument[this.channel], recoveryUid: this._recoveryUid, prompt: this.prompt, selection: this.selection.toJSON()};
 		this._pushState(state, hash);
 	}
 		

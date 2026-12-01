@@ -504,24 +504,23 @@ document.head.appendChild(HTML.style({ type: "text/css" }, `
 }
 
 .beepboxEditor .effects-menu {
-	width: var(--button-size);
-	position: relative;
+	display: flex;
+	gap: 4px;
+	margin: 4px 0;
 }
-.beepboxEditor .effects-menu::before {
-	content: "";
-	position: absolute;
+.beepboxEditor .effects-menu > select {
+	flex: 1;
+	min-width: 0;
+}
+.beepboxEditor .effects-menu > button {
 	width: var(--button-size);
-	height: var(--button-size);
-	left: 0;
-	top: 0;
-	pointer-events: none;
-	background: currentColor;
-	mask-image: var(--menu-down-symbol);
-	mask-repeat: no-repeat;
-	mask-position: center;
-	-webkit-mask-image: var(--menu-down-symbol);
-	-webkit-mask-repeat: no-repeat;
-	-webkit-mask-position: center;
+	flex-shrink: 0;
+}
+.beepboxEditor .instrument-section-label {
+	margin: 5px 0 1px;
+	color: ${ColorConfig.secondaryText};
+	font-size: 0.85em;
+	font-weight: bold;
 }
 
 .beepboxEditor .zoomInButton, .beepboxEditor .zoomOutButton {
@@ -1364,12 +1363,40 @@ document.head.appendChild(HTML.style({ type: "text/css" }, `
 }
 
 .beepboxEditor .muteEditor {
-	width: 32px;
+	width: 24px;
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
-	align-items: stretch;
-	position: relative;
+}
+.beepboxEditor .muteEditor.show-mute-buttons {
+	width: 40px;
+}
+.beepboxEditor .channel-actions-row {
+	display: flex;
+	flex: 0 0 var(--channel-row-height);
+	align-items: center;
+}
+.beepboxEditor .channel-actions-row > select {
+	width: 24px;
+	height: var(--channel-row-height);
+	padding: 0;
+	font-size: 10px;
+	text-align: center;
+	text-align-last: center;
+}
+.beepboxEditor .channel-actions-row > select:focus-visible,
+.beepboxEditor .channel-actions-row > button:focus-visible {
+	outline: 2px solid ${ColorConfig.primaryText};
+	outline-offset: -2px;
+}
+.beepboxEditor .channel-actions-row > .mute-button {
+	display: none;
+	width: 16px;
+	height: var(--channel-row-height);
+	flex-shrink: 0;
+}
+.beepboxEditor .show-mute-buttons .channel-actions-row > .mute-button {
+	display: block;
 }
 
 .beepboxEditor .selectRow, .beepboxEditor .instrumentCopyPasteRow {

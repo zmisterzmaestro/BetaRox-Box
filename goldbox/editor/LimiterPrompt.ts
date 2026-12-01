@@ -7,6 +7,7 @@ import { ColorConfig } from "./ColorConfig";
 import { ChangeLimiterSettings } from "./changes";
 import { SongEditor } from "./SongEditor";
 import { prettyNumber } from "./EditorConfig";
+import { Song, getLimiterDivisor, getLimiterTarget } from "../synth/synth";
 
 //namespace beepbox {
 const { button, div, h2, input } = HTML;
@@ -40,7 +41,7 @@ export class LimiterCanvas {
 	private readonly _stop3: SVGStopElement = SVG.stop({ "stop-color": "red", offset: "50%" });
 	private readonly _gradient: SVGGradientElement = SVG.linearGradient({ id: "volumeGrad", gradientUnits: "userSpaceOnUse" }, this._stop1, this._stop2, this._stop3);
 	private readonly _defs: SVGDefsElement = SVG.defs({}, this._gradient);
-	private readonly _svg: SVGSVGElement = SVG.svg({ style: `background-color: ${ColorConfig.editorBackground}; touch-action: none; overflow: visible;`, width: "100%", height: "100%", viewBox: "0 0 " + this._editorWidth + " " + this._editorHeight, preserveAspectRatio: "none" },
+	private readonly _svg: SVGSVGElement = SVG.svg({ role: "img", "aria-label": "Steady-state limiter gain by input level", style: `background-color: ${ColorConfig.editorBackground}; touch-action: none; overflow: visible;`, width: "100%", height: "100%", viewBox: "0 0 " + this._editorWidth + " " + this._editorHeight, preserveAspectRatio: "none" },
 		this._defs,
 		this._fill,
 		this._ticks,
@@ -67,18 +68,13 @@ export class LimiterCanvas {
 
 	public readonly container: HTMLElement = HTML.div({ class: "", style: "height: 4em; width: 80%; padding-bottom: 1.5em;" }, this._svg);
 
-	private _limiterPrompt: LimiterPrompt;
-
-	constructor(lim: LimiterPrompt) {
+	constructor() {
 		for (let i: number = 0; i <= 2; i++) {
 			this._ticks.appendChild(SVG.rect({ fill: ColorConfig.tonic, x: (i * this._editorWidth / 2) - 1, y: 0, width: 2, height: this._editorHeight }));
 		}
 		for (let i: number = 1; i <= 3; i += 2) {
 			this._subticks.appendChild(SVG.rect({ fill: ColorConfig.fifthNote, x: (i * this._editorWidth / 4) - 1, y: 0, width: 1, height: this._editorHeight }));
 		}
-
-		this._limiterPrompt = lim;
-
 	}
 
 	public animateVolume(inVolumeCap: number, historicInCap: number, outVolumeCap: number, historicOutCap: number): void {
@@ -88,95 +84,39 @@ export class LimiterCanvas {
 		this._outVolumeCap.setAttribute("x", "" + Math.min(this._editorWidth, historicOutCap * (this._editorWidth / 2.0)));
 	}
 
-	public render(): void {
-		const controlPointToHeight = (point: number): number => {
-			return Math.max(0, (1 - (point / 5)) * (this._editorHeight - 1) + 1);
-		}
+	public render(song: Song): void {
+		const gainHeight = (input: number): number => {
+			const gain: number = 1 / getLimiterDivisor(getLimiterTarget(input, song));
+			return Math.max(0, (1 - gain / 5) * (this._editorHeight - 1) + 1);
+		};
 
-		let lastValue: number = 0;
-		let currentSubpathIdx: number = 0;
-		let lastSubpathIdx: number = -1;
+		const subPaths: string[] = ["", "", ""];
 		let path: string = "";
-		let subPaths: string[] = ["", "", ""];
-		for (let i: number = 0; i < 64; i++) {
-			// Calculate next value based on limiter settings
-			let limiterRatio: number = +this._limiterPrompt.limitRatioSlider.value;
-			limiterRatio = (limiterRatio < 10 ? limiterRatio / 10 : (limiterRatio - 9));
-			let compressorRatio: number = +this._limiterPrompt.compressionRatioSlider.value;
-			compressorRatio = (compressorRatio < 10 ? compressorRatio / 10 : (1 + (compressorRatio - 10) / 60));
-			let limiterThreshold: number = +this._limiterPrompt.limitThresholdSlider.value;
-			let compressorThreshold: number = +this._limiterPrompt.compressionThresholdSlider.value;
-			let useVol: number = i * 2.0 / 64.0; // Scale from 0~2
-			let nextValue: number = 1 / 1.05;
-			if (useVol >= limiterThreshold) {
-				// Limiter falloff
-				nextValue = 1 / (1.05 * (useVol + 1 - limiterThreshold) * limiterRatio + (1 - limiterRatio));
-			}
-			else if (useVol < compressorThreshold) {
-				// Compressor boost
-				nextValue = 1 / (((useVol + 1 - compressorThreshold) * 0.8 + 0.25) * compressorRatio + 1.05 * (1 - compressorRatio));
-			}
-
-			// first point in entire path
-			if (i == 0) {
-				path += "M 0 " + prettyNumber(controlPointToHeight(nextValue)) + " ";
-			}
-
-			// first point in a specific subpath
-			if (currentSubpathIdx > lastSubpathIdx) {
-				if (lastSubpathIdx >= 0) {
-					subPaths[lastSubpathIdx] += "L " + prettyNumber(i * this._editorWidth / 64) + " " + prettyNumber(controlPointToHeight(nextValue)) + " ";
-				}
-				subPaths[currentSubpathIdx] += "M " + prettyNumber(i * this._editorWidth / 64) + " " + prettyNumber(controlPointToHeight(nextValue)) + " ";
-
-				if (currentSubpathIdx == 1 || (lastSubpathIdx == 0 && currentSubpathIdx == 2)) {
-					this._boostDot.setAttribute("cx", prettyNumber(i * this._editorWidth / 64));
-					this._boostDot.setAttribute("cy", prettyNumber(controlPointToHeight(nextValue)));
-				}
-				if (currentSubpathIdx == 2) {
-					this._limitDot.setAttribute("cx", prettyNumber(i * this._editorWidth / 64));
-					this._limitDot.setAttribute("cy", prettyNumber(controlPointToHeight(nextValue)));
-				}
-
-				lastSubpathIdx = currentSubpathIdx;
-			}
-
-			if (lastValue != 0 || nextValue != 0) {
-				path += "L ";
-				subPaths[currentSubpathIdx] += "L ";
-			} else {
-				path += "M ";
-				subPaths[currentSubpathIdx] += "M ";
-			}
-			path += prettyNumber(i * this._editorWidth / 64) + " " + prettyNumber(controlPointToHeight(nextValue)) + " ";
-			subPaths[currentSubpathIdx] += prettyNumber(i * this._editorWidth / 64) + " " + prettyNumber(controlPointToHeight(nextValue)) + " ";
-			lastValue = nextValue;
-
-			// Move to next subpath
-			if (currentSubpathIdx == 0 && (i >= compressorThreshold * 32 - 2)) {
-				currentSubpathIdx++;
-			}
-			if (currentSubpathIdx == 1 && (i >= limiterThreshold * 32 - 2)) {
-				currentSubpathIdx++;
-			}
+		let previousRange: number = -1;
+		for (let i: number = 0; i <= 64; i++) {
+			const input: number = i * 2 / 64;
+			const range: number = (+(input > song.compressionThreshold)) + (+(input > song.limitThreshold));
+			const point: string = prettyNumber(i * this._editorWidth / 64) + " " + prettyNumber(gainHeight(input)) + " ";
+			path += (i == 0 ? "M " : "L ") + point;
+			if (range != previousRange && previousRange >= 0) subPaths[previousRange] += "L " + point;
+			subPaths[range] += (range == previousRange ? "L " : "M ") + point;
+			previousRange = range;
 		}
 
-		const lastHeight: number = controlPointToHeight(lastValue);
-		if (lastValue > 0) {
-			path += "L " + (this._editorWidth - 1) + " " + prettyNumber(lastHeight) + " ";
-			subPaths[currentSubpathIdx] += "L " + (this._editorWidth - 1) + " " + prettyNumber(lastHeight) + " ";
-		}
-
+		this._boostDot.setAttribute("cx", prettyNumber(song.compressionThreshold * this._editorWidth / 2));
+		this._boostDot.setAttribute("cy", prettyNumber(gainHeight(song.compressionThreshold)));
+		this._limitDot.setAttribute("cx", prettyNumber(song.limitThreshold * this._editorWidth / 2));
+		this._limitDot.setAttribute("cy", prettyNumber(gainHeight(song.limitThreshold)));
 		this._boostCurve.setAttribute("d", subPaths[0]);
 		this._midCurve.setAttribute("d", subPaths[1]);
 		this._limitCurve.setAttribute("d", subPaths[2]);
-		this._fill.setAttribute("d", path + "L " + this._editorWidth + " " + prettyNumber(lastHeight) + " L " + this._editorWidth + " " + prettyNumber(this._editorHeight) + " L 0 " + prettyNumber(this._editorHeight) + " z ");
+		this._fill.setAttribute("d", path + "L " + this._editorWidth + " " + this._editorHeight + " L 0 " + this._editorHeight + " z");
 	}
 }
 
 export class LimiterPrompt implements Prompt {
 
-	private limiterCanvas: LimiterCanvas = new LimiterCanvas(this);
+	private limiterCanvas: LimiterCanvas = new LimiterCanvas();
 
 	public readonly _playButton: HTMLButtonElement = button({ style: "width: 55%;", type: "button" });
 
@@ -311,7 +251,7 @@ export class LimiterPrompt implements Prompt {
 
 		setTimeout(() => this._playButton.focus());
 
-		this.limiterCanvas.render();
+		this.limiterCanvas.render(this._doc.song);
 	}
 
 	private _volumeUpdate = (): void => {
@@ -363,8 +303,8 @@ export class LimiterPrompt implements Prompt {
 			this.limitThresholdSlider.value = this.compressionThresholdSlider.value;
 			this.limitThresholdSlider.addEventListener("input", this._whenInputFavorLimitThreshold);
 		}
-		this.limiterCanvas.render();
 		this._updateLimiter();
+		this.limiterCanvas.render(this._doc.song);
 	}
 
 	// Same as above, but for conflicts between limiter threshold and compressor threshold, favor the limiter
@@ -374,8 +314,8 @@ export class LimiterPrompt implements Prompt {
 			this.compressionThresholdSlider.value = this.limitThresholdSlider.value;
 			this.compressionThresholdSlider.addEventListener("input", this._whenInput);
 		}
-		this.limiterCanvas.render();
 		this._updateLimiter();
+		this.limiterCanvas.render(this._doc.song);
 	}
 
 	private _close = (): void => {

@@ -172,6 +172,7 @@ const enum SongTagCode {
     pulseWidth = CharCode.W, // added in 7
     instrumentOctave = CharCode.Y, // BetaRox optional octave offset
     aliases = CharCode.X, // [JB], added in 4, DEPRECATED
+    songMetadata = CharCode.x, // BetaRox version 8: meter profile and channel mutes.
     capabilities = CharCode.UNDERSCORE, // BetaRox optional, version 7: versioned instrument capability JSON.
 
 }
@@ -716,6 +717,41 @@ export class Operator {
     }
 }
 
+const fm6OperatorCount: number = Config.operatorCount + 2;
+
+function validateFM6Graph(rows: unknown, isFeedback: boolean): void {
+    const name: string = isFeedback ? "feedback" : "algorithm";
+    if (!Array.isArray(rows) || rows.length != fm6OperatorCount) {
+        throw new Error("Invalid FM6op custom " + name + ": expected six operator rows.");
+    }
+    for (let row: number = 0; row < rows.length; row++) {
+        // The algorithm evaluates operators from highest to lowest. Feedback uses stored outputs.
+        const firstSource: number = isFeedback ? 1 : row + 2;
+        if (!Array.isArray(rows[row]) || rows[row].some((source: number) =>
+            !Number.isInteger(source) || source < firstSource || source > fm6OperatorCount)) {
+            throw new Error("Invalid FM6op custom " + name + ": invalid operator connection.");
+        }
+    }
+}
+
+// Compact graphs use one R per operator row and q to end the graph.
+function readFM6Graph(compressed: string, index: number): { rows: number[][], nextIndex: number } {
+    const rows: number[][] = [];
+    for (let row: number = 0; row < fm6OperatorCount; row++) {
+        const sources: number[] = [];
+        while (index < compressed.length && compressed.charCodeAt(index) != SongTagCode.operatorWaves) {
+            const source: number = base64CharCodeToInt[compressed.charCodeAt(index++)];
+            if (!(source >= 1 && source <= fm6OperatorCount)) throw new Error("Invalid FM6op compact graph.");
+            sources.push(source);
+        }
+        if (index >= compressed.length) throw new Error("Invalid FM6op compact graph.");
+        index++;
+        rows.push(sources);
+    }
+    if (compressed.charCodeAt(index) != SongTagCode.effects) throw new Error("Invalid FM6op compact graph.");
+    return { rows, nextIndex: index + 1 };
+}
+
 export class CustomAlgorithm {
     public name: string = "";
     public carrierCount: number = 0;
@@ -727,10 +763,14 @@ export class CustomAlgorithm {
     }
 
     public set(carriers: number, modulation: number[][]) {
+        if (!Number.isInteger(carriers) || carriers < 1 || carriers > fm6OperatorCount) {
+            throw new Error("Invalid FM6op custom algorithm: invalid carrier count.");
+        }
+        validateFM6Graph(modulation, false);
         this.reset();
         this.carrierCount = carriers;
         for (let i = 0; i < this.modulatedBy.length; i++) {
-            this.modulatedBy[i] = modulation[i];
+            this.modulatedBy[i] = modulation[i].slice();
             if (i < carriers) {
                 this.associatedCarrier[i] = i+1;
             }
@@ -785,9 +825,10 @@ export class CustomFeedBack { //feels redunant
     }
 
     public set(inIndices: number[][]) {
+        validateFM6Graph(inIndices, true);
         this.reset();
         for (let i = 0; i < this.indices.length; i++) {
-            this.indices[i] = inIndices[i];
+            this.indices[i] = inIndices[i].slice();
             for (let j = 0; j < inIndices[i].length; j++) {
                 this.name += inIndices[i][j];
                 this.name += ",";
@@ -2130,11 +2171,13 @@ export class Instrument {
             instrumentObject["modChannels"] = [];
             instrumentObject["modInstruments"] = [];
             instrumentObject["modSettings"] = [];
+            instrumentObject["modFilterTypes"] = [];
             instrumentObject["modStatuses"] = [];
             for (let mod: number = 0; mod < Config.modCount; mod++) {
                 instrumentObject["modChannels"][mod] = this.modChannels[mod];
                 instrumentObject["modInstruments"][mod] = this.modInstruments[mod];
                 instrumentObject["modSettings"][mod] = this.modulators[mod];
+                instrumentObject["modFilterTypes"][mod] = this.modFilterTypes[mod];
             }
         } else {
             throw new Error("Unrecognized instrument type");
@@ -2433,14 +2476,14 @@ export class Instrument {
                 this.algorithm6Op = Config.algorithms6Op.findIndex(algorithm6Op => algorithm6Op.name == instrumentObject["algorithm"]);
                 if (this.algorithm6Op == -1) this.algorithm6Op = 1;
                 if(this.algorithm6Op == 0){ 
-                    this.customAlgorithm.set(instrumentObject["customAlgorithm"]["carrierCount"], instrumentObject["customAlgorithm"]["mods"]);
+                    this.customAlgorithm.set(instrumentObject["customAlgorithm"]?.carrierCount, instrumentObject["customAlgorithm"]?.mods);
                 } else{
                     this.customAlgorithm.fromPreset(this.algorithm6Op);
                 }
                 this.feedbackType6Op = Config.feedbacks6Op.findIndex(feedback6Op => feedback6Op.name == instrumentObject["feedbackType"]);
                 if (this.feedbackType6Op == -1) this.feedbackType6Op = 1;
                 if(this.feedbackType6Op == 0) {
-                    this.customFeedbackType.set(instrumentObject["customFeedback"]["mods"]);
+                    this.customFeedbackType.set(instrumentObject["customFeedback"]?.mods);
                 }else{
                     this.customFeedbackType.fromPreset(this.feedbackType6Op)
                 }
@@ -2518,6 +2561,11 @@ export class Instrument {
                     this.modChannels[mod] = instrumentObject["modChannels"][mod];
                     this.modInstruments[mod] = instrumentObject["modInstruments"][mod];
                     this.modulators[mod] = instrumentObject["modSettings"][mod];
+                    const target: unknown = Array.isArray(instrumentObject["modFilterTypes"]) ? instrumentObject["modFilterTypes"][mod] : undefined;
+                    // Zero is morph and is also the default for legacy JSON.
+                    if (typeof target == "number" && Number.isInteger(target) && target >= 0 && target <= 2 * Config.filterMaxPoints) {
+                        this.modFilterTypes[mod] = target;
+                    }
                 }
             }
         }
@@ -2547,9 +2595,14 @@ export class Instrument {
 
             if (instrumentObject["aliases"] != undefined) {
                 this.aliases = instrumentObject["aliases"];
-            }
-            else {
-                this.aliases = false;
+            } else if ((this.type == InstrumentType.chip || this.type == InstrumentType.customChipWave || this.type == InstrumentType.pwm)
+                && Array.isArray(instrumentObject["effects"]) && instrumentObject["effects"].includes("aliasing")) {
+                // Legacy aliasing maps to the raw waveform option, stored with distortion.
+                this.aliases = true;
+                if (!effectsIncludeDistortion(this.effects)) {
+                    this.distortion = 0;
+                    this.effects |= 1 << EffectType.distortion;
+                }
             }
 
             if (instrumentObject["noteFilterType"] != undefined) {
@@ -2684,7 +2737,11 @@ export class Instrument {
 
     public supportsEnvelopeTarget(target: number, index: number): boolean {
         const automationTarget: AutomationTarget = Config.instrumentAutomationTargets[target];
-        if (index >= automationTarget.maxCount) {
+        if (!Number.isInteger(index) || index < 0 || index >= automationTarget.maxCount) {
+            return false;
+        }
+        if (this.type == InstrumentType.fm && index >= Config.operatorCount
+            && (automationTarget.computeIndex == EnvelopeComputeIndex.operatorFrequency0 || automationTarget.computeIndex == EnvelopeComputeIndex.operatorAmplitude0)) {
             return false;
         }
         if (automationTarget.compatibleInstruments != null && automationTarget.compatibleInstruments.indexOf(this.type) == -1) {
@@ -2750,6 +2807,17 @@ export class Channel {
     public name: string = "";
 }
 
+export function getLimiterTarget(input: number, song: Song): number {
+    const range: number = (+(input > song.compressionThreshold)) + (+(input > song.limitThreshold));
+    return (+(range == 0)) * (((input + 1 - song.compressionThreshold) * 0.8 + 0.25) * song.compressionRatio + 1.05 * (1 - song.compressionRatio))
+        + (+(range == 1)) * 1.05
+        + (+(range == 2)) * (1.05 * ((input + 1 - song.limitThreshold) * song.limitRatio + (1 - song.limitThreshold)));
+}
+
+export function getLimiterDivisor(target: number): number {
+    return target >= 1 ? target * 1.05 : target * 0.8 + 0.25;
+}
+
 export class Song {
     private static readonly _format: string = "BeepBox";
     private static readonly _oldestBeepboxVersion: number = 2;
@@ -2759,6 +2827,7 @@ export class Song {
     private static readonly _oldestGoldBoxVersion: number = 1;
     private static readonly _latestGoldBoxVersion: number = 6;
     private static readonly _capabilitySongVersion: number = 7;
+    private static readonly _metadataSongVersion: number = 8;
     // One-character variant detection at the start of URL to distinguish variants such as JummBox, Or Goldbox. "j" and "g" respectively
     private static readonly _variant = 0x67; //"g" ~ goldbox
 
@@ -2955,7 +3024,10 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         document.title = EditorConfig.versionDisplayName;
 
         // Older song formats can omit the channel-name tag when reusing this Song.
-        for (const channel of this.channels) channel.name = "";
+        for (const channel of this.channels) {
+            channel.name = "";
+            channel.muted = false;
+        }
         if (andResetChannels) {
             this.pitchChannelCount = 3;
             this.noiseChannelCount = 1;
@@ -3002,6 +3074,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         url.searchParams.delete("bn");
         url.searchParams.delete("betaroxMuted");
         url.searchParams.delete("betaroxMeter");
+        url.searchParams.delete("betaroxMeterEncoding");
         if (this.pitchesPerOctave == 12 && (this.temperament != 0 || this.referenceA4Hz != 440)) {
             url.searchParams.set("betaroxTuning", "1," + this.temperament + "," + this.referenceA4Hz);
         }
@@ -3010,38 +3083,59 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         }
         const mutedChannels = this.channels.map((channel, index) => channel.muted ? index : -1).filter(index => index >= 0);
         if (mutedChannels.length > 0) url.searchParams.set("betaroxMuted", mutedChannels.join(","));
-        if (this.meterProfile) url.searchParams.set("betaroxMeter", JSON.stringify(this.meterProfile));
-        url.hash = this.toBase64String(false, false);
+        if (this.meterProfile) {
+            url.searchParams.set("betaroxMeter", JSON.stringify(this.meterProfile));
+            // The shared GoldBox hash pads fractional bars with silence.
+            if (!Number.isInteger(this.beatsPerBar)) url.searchParams.set("betaroxMeterEncoding", "1");
+        }
+        url.hash = this.toBase64String(false, false, false);
         return url.href;
     }
 
-    public static applyMeterProfileFromUrl(song: Song, href: string): void {
-        song.meterProfile = null;
+    private static _readMeterProfile(value: unknown): MeterProfile | null {
+        const profile: MeterProfile | null = normalizeMeterProfile(value);
+        if (!profile) return null;
+        const beats: number = meterDurationParts(profile) / Config.partsPerBeat;
+        return beats >= Config.beatsPerBarMin && beats <= Config.beatsPerBarMax ? profile : null;
+    }
+
+    private static _meterProfileFromUrl(url: URL): MeterProfile | null {
         try {
-            const raw: string | null = new URL(href).searchParams.get("betaroxMeter");
-            if (!raw) return;
-            const profile: MeterProfile | null = normalizeMeterProfile(JSON.parse(raw));
-            if (!profile) return;
-            const durationParts: number = meterDurationParts(profile);
-            if (durationParts / Config.partsPerBeat >= Config.beatsPerBarMin && durationParts / Config.partsPerBeat <= Config.beatsPerBarMax) {
-                song.meterProfile = profile;
-                song.beatsPerBar = durationParts / Config.partsPerBeat;
-            }
+            const raw: string | null = url.searchParams.get("betaroxMeter");
+            return raw ? Song._readMeterProfile(JSON.parse(raw)) : null;
         } catch (_) {
-            // Invalid optional meter metadata must not prevent the song from opening.
+            return null;
+        }
+    }
+
+    private _applyMeterProfile(profile: MeterProfile): void {
+        this.meterProfile = profile;
+        this.beatsPerBar = meterDurationParts(profile) / Config.partsPerBeat;
+    }
+
+    public static applyMeterProfileFromUrl(song: Song, href: string): void {
+        try {
+            const profile: MeterProfile | null = Song._meterProfileFromUrl(new URL(href));
+            if (profile) song._applyMeterProfile(profile);
+        } catch (_) {
+            // Ignore invalid optional URL metadata.
+        }
+    }
+
+    private _applyMutedChannels(indices: unknown[]): void {
+        for (const channel of this.channels) channel.muted = false;
+        for (const index of indices) {
+            if (typeof index == "number" && Number.isInteger(index) && index >= 0 && index < this.channels.length) {
+                this.channels[index].muted = true;
+            }
         }
     }
 
     public static applyMuteStateFromUrl(song: Song, href: string): void {
-        for (const channel of song.channels) channel.muted = false;
         let raw: string | null = null;
         try { raw = new URL(href).searchParams.get("betaroxMuted"); } catch (_) { return; }
-        if (!raw) return;
-        for (const value of raw.split(",")) {
-            if (!/^(0|[1-9][0-9]*)$/.test(value)) continue;
-            const index = Number(value);
-            if (Number.isSafeInteger(index) && index < song.channels.length) song.channels[index].muted = true;
-        }
+        if (raw == null) return;
+        song._applyMutedChannels(raw.split(",").filter(value => /^(0|[1-9][0-9]*)$/.test(value)).map(Number));
     }
 
     private static _readChannelNames(raw: string | null): string[] | null {
@@ -3066,8 +3160,13 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         // Legacy B and 14-TET links already embed their tuning.
         const tuning = url.hash.charAt(1) === "g" && /^1,([0-9]+),([0-9]+)$/.exec(url.searchParams.get("betaroxTuning") || "");
         const hasTuning = tuning && Number(tuning[1]) < Config.temperaments.length && Number(tuning[2]) >= 380 && Number(tuning[2]) <= 480;
-        if (!names && !hasTuning) return url.hash;
-        const song: Song = new Song(url.hash);
+        const profile: MeterProfile | null = Song._meterProfileFromUrl(url);
+        if (!names && !hasTuning && !profile && !url.searchParams.has("betaroxMuted")) return url.hash;
+        const song: Song = new Song();
+        // Earlier links wrote pattern bits in native parts despite rounding the header.
+        song.fromBase64String(url.hash, url.searchParams.has("betaroxMeterEncoding") ? null : profile);
+        if (profile) song._applyMeterProfile(profile);
+        Song.applyMuteStateFromUrl(song, href);
         if (tuning && hasTuning) {
             song.temperament = Number(tuning[1]);
             song.referenceA4Hz = Number(tuning[2]);
@@ -3078,16 +3177,20 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         return song.toBase64String();
     }
 
-    public toBase64String(includeTuning: boolean = true, includeChannelNames: boolean = true): string {
+    public toBase64String(includeTuning: boolean = true, includeChannelNames: boolean = true, includeSongMetadata: boolean = true): string {
         let bits: BitFieldWriter;
         let buffer: number[] = [];
         const hasCapabilities: boolean = this.channels.some(channel => channel.instruments.some(instrument => instrument.capabilities.length > 0));
 
-        buffer.push(this.pitchesPerOctave == 14 ? CharCode.T : hasCapabilities || (includeTuning && (this.temperament != 0 || this.referenceA4Hz != 440)) ? CharCode.B : Song._variant);
-        // Preserve every existing version byte for ordinary songs. Version 7 opts into the
-        // new BetaRox-only capability tag; version 6 remains the legacy instrument extension.
+        const mutedChannels: number[] = this.channels.map((channel, index) => channel.muted ? index : -1).filter(index => index >= 0);
+        const hasSongMetadata: boolean = includeSongMetadata && (this.meterProfile != null || mutedChannels.length > 0);
+        const hasEmbeddedTuning: boolean = includeTuning || hasCapabilities || hasSongMetadata || this.pitchesPerOctave == 14;
+        const legacyBeatCount: number = Math.max(Config.beatsPerBarMin, Math.min(Config.beatsPerBarMax, Math.ceil(this.beatsPerBar)));
+        const encodedBarParts: number = hasSongMetadata ? Math.round(this.beatsPerBar * Config.partsPerBeat) : legacyBeatCount * Config.partsPerBeat;
+
+        buffer.push(this.pitchesPerOctave == 14 ? CharCode.T : hasCapabilities || hasSongMetadata || (hasEmbeddedTuning && (this.temperament != 0 || this.referenceA4Hz != 440)) ? CharCode.B : Song._variant);
         const legacyInstrumentFeatures: boolean = this.channels.some(c => c.instruments.some(i => i.octaveOffset !== 0 || i.envelopeCount > 0));
-        buffer.push(base64IntToCharCode[hasCapabilities ? Song._capabilitySongVersion : legacyInstrumentFeatures ? 6 : 4]);
+        buffer.push(base64IntToCharCode[hasSongMetadata ? Song._metadataSongVersion : hasCapabilities ? Song._capabilitySongVersion : legacyInstrumentFeatures ? 6 : 4]);
 
         // Length of the song name string
         buffer.push(SongTagCode.songTitle);
@@ -3106,16 +3209,21 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                 buffer.push(base64IntToCharCode[this.scaleCustom[i]?1:0]) // ineffiecent? yes, all we're going to do for now? hell yes
             }
         }
-        if ((includeTuning || this.pitchesPerOctave == 14) && this.temperament != 0) buffer.push(SongTagCode.temperament, base64IntToCharCode[this.temperament]);
-        if ((includeTuning || this.pitchesPerOctave == 14) && this.referenceA4Hz != 440) buffer.push(SongTagCode.referenceA4Hz, base64IntToCharCode[this.referenceA4Hz >> 6], base64IntToCharCode[this.referenceA4Hz & 63]);
+        if (hasEmbeddedTuning && this.temperament != 0) buffer.push(SongTagCode.temperament, base64IntToCharCode[this.temperament]);
+        if (hasEmbeddedTuning && this.referenceA4Hz != 440) buffer.push(SongTagCode.referenceA4Hz, base64IntToCharCode[this.referenceA4Hz >> 6], base64IntToCharCode[this.referenceA4Hz & 63]);
         buffer.push(SongTagCode.key, base64IntToCharCode[this.key]);
         buffer.push(SongTagCode.loopStart, base64IntToCharCode[this.loopStart >> 6], base64IntToCharCode[this.loopStart & 0x3f]);
         buffer.push(SongTagCode.loopEnd, base64IntToCharCode[(this.loopLength - 1) >> 6], base64IntToCharCode[(this.loopLength - 1) & 0x3f]);
         buffer.push(SongTagCode.tempo, base64IntToCharCode[this.tempo >> 6], base64IntToCharCode[this.tempo & 0x3F]);
-        // The shared GoldBox payload only supports integral beats per bar. BetaRox
-        // stores flexible meter in URL metadata so legacy payloads remain readable.
-        const legacyBeatCount: number = Math.max(Config.beatsPerBarMin, Math.min(Config.beatsPerBarMax, Math.round(this.beatsPerBar)));
+        // The integer header keeps the shared GoldBox hash readable. Native
+        // snapshots restore the exact meter from the metadata tag before decoding patterns.
         buffer.push(SongTagCode.beatCount, base64IntToCharCode[legacyBeatCount - 1]);
+        if (hasSongMetadata) {
+            const metadata: string = encodeURIComponent(JSON.stringify([this.meterProfile, mutedChannels]));
+            buffer.push(SongTagCode.songMetadata, base64IntToCharCode[metadata.length >> 12],
+                base64IntToCharCode[(metadata.length >> 6) & 63], base64IntToCharCode[metadata.length & 63]);
+            for (let i: number = 0; i < metadata.length; i++) buffer.push(metadata.charCodeAt(i));
+        }
         buffer.push(SongTagCode.barCount, base64IntToCharCode[(this.barCount - 1) >> 6], base64IntToCharCode[(this.barCount - 1) & 0x3f]);
         buffer.push(SongTagCode.patternCount, base64IntToCharCode[(this.patternsPerChannel - 1) >> 6], base64IntToCharCode[(this.patternsPerChannel - 1) & 0x3f]);
         buffer.push(SongTagCode.rhythm, base64IntToCharCode[this.rhythm]);
@@ -3644,10 +3752,10 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                         curPart = note.end;
                     }
 
-                    if (curPart < this.beatsPerBar * Config.partsPerBeat + (+isModChannel)) {
+                    if (curPart < encodedBarParts + (+isModChannel)) {
                         bits.write(2, 0); // rest
                         if (isModChannel) bits.write(1, 0); // positive offset
-                        bits.writePartDuration(this.beatsPerBar * Config.partsPerBeat + (+isModChannel) - curPart);
+                        bits.writePartDuration(encodedBarParts + (+isModChannel) - curPart);
                     }
                 } else {
                     bits.write(1, 0);
@@ -3683,7 +3791,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         return Config.envelopes[clamp(0, Config.envelopes.length, legacyIndex)];
     }
 
-    public fromBase64String(compressed: string): void {
+    public fromBase64String(compressed: string, legacyMeterProfile: MeterProfile | null = null): void {
         if (compressed == null || compressed == "") {
             this.initToDefault(true);
             return;
@@ -3726,7 +3834,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         const version: number = base64CharCodeToInt[compressed.charCodeAt(charIndex++)];
         if (fromBeepBox && (version == -1 || version > Song._latestBeepboxVersion || version < Song._oldestBeepboxVersion)) return;
         if (fromJummBox && (version == -1 || version > Song._latestJummBoxVersion || version < Song._oldestJummBoxVersion)) return;
-        if (fromGoldBox && (version == -1 || version > Song._latestGoldBoxVersion && !(fromBetaRox && version == Song._capabilitySongVersion) || version < Song._oldestGoldBoxVersion)) return;
+        if (fromGoldBox && (version == -1 || version > Song._latestGoldBoxVersion && !(fromBetaRox && (version == Song._capabilitySongVersion || version == Song._metadataSongVersion)) || version < Song._oldestGoldBoxVersion)) return;
         const beforeTwo: boolean = version < 2;
         const beforeThree: boolean = version < 3;
         const beforeFour: boolean = version < 4;
@@ -3875,6 +3983,20 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                     this.beatsPerBar = base64CharCodeToInt[compressed.charCodeAt(charIndex++)] + 1;
                 }
                 this.beatsPerBar = Math.max(Config.beatsPerBarMin, Math.min(Config.beatsPerBarMax, this.beatsPerBar));
+            } break;
+            case SongTagCode.songMetadata: {
+                if (!fromBetaRox || version != Song._metadataSongVersion) throw new Error("Unsupported song metadata tag.");
+                const length: number = (base64CharCodeToInt[compressed.charCodeAt(charIndex++)] << 12) |
+                    (base64CharCodeToInt[compressed.charCodeAt(charIndex++)] << 6) |
+                    base64CharCodeToInt[compressed.charCodeAt(charIndex++)];
+                if (length < 0 || charIndex + length > compressed.length) throw new Error("Invalid song metadata length.");
+                const metadata: unknown = JSON.parse(decodeURIComponent(compressed.substring(charIndex, charIndex + length)));
+                charIndex += length;
+                if (!Array.isArray(metadata) || !Array.isArray(metadata[1])) throw new Error("Invalid song metadata.");
+                const profile: MeterProfile | null = Song._readMeterProfile(metadata[0]);
+                if (metadata[0] != null && !profile) throw new Error("Invalid song meter profile.");
+                if (profile) this._applyMeterProfile(profile);
+                this._applyMutedChannels(metadata[1]);
             } break;
             case SongTagCode.barCount: {
                 const barCount: number = (base64CharCodeToInt[compressed.charCodeAt(charIndex++)] << 6) + base64CharCodeToInt[compressed.charCodeAt(charIndex++)] + 1;
@@ -4222,7 +4344,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
             } break;
             case SongTagCode.pulseWidth: {
                 const instrument: Instrument = this.channels[instrumentChannelIterator].instruments[instrumentIndexIterator];
-                instrument.pulseWidth = clamp(0, Config.pulseWidthRange + (+(fromJummBox)), base64CharCodeToInt[compressed.charCodeAt(charIndex++)]);
+                instrument.pulseWidth = clamp(0, Config.pulseWidthRange + 1, base64CharCodeToInt[compressed.charCodeAt(charIndex++)]);
                 if (fromBeepBox) {
                     // BeepBox formula
                     instrument.pulseWidth = Math.round(Math.pow(0.5, (7 - instrument.pulseWidth) * Config.pulseWidthStepPower) * Config.pulseWidthRange);
@@ -4766,27 +4888,11 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                     instrument.algorithm6Op = clamp(0, Config.algorithms6Op.length, base64CharCodeToInt[compressed.charCodeAt(charIndex++)]);
                     instrument.customAlgorithm.fromPreset(instrument.algorithm6Op);
                     if (compressed.charCodeAt(charIndex) == SongTagCode.chord) {
-                        let carrierCountTemp = clamp(1, Config.operatorCount + 2+1, base64CharCodeToInt[compressed.charCodeAt(charIndex + 1)]);
-                        charIndex++
-                        let tempModArray: number[][] = [];
-                        if (compressed.charCodeAt(charIndex+1) == SongTagCode.effects) {
-                            charIndex++
-                            let j: number = 0;
-                            charIndex++
-                            while (compressed.charCodeAt(charIndex) != SongTagCode.effects) {
-                                tempModArray[j] = [];
-                                let o: number = 0;
-                                while (compressed.charCodeAt(charIndex) != SongTagCode.operatorWaves) {
-                                    tempModArray[j][o] = clamp(1, Config.operatorCount + 3, base64CharCodeToInt[compressed.charCodeAt(charIndex)]);
-                                    o++
-                                    charIndex++
-                                }
-                                j++;
-                                charIndex++
-                            }
-                            instrument.customAlgorithm.set(carrierCountTemp, tempModArray);
-                            charIndex++; //????
-                        }
+                        const carrierCount: number = base64CharCodeToInt[compressed.charCodeAt(charIndex + 1)];
+                        if (compressed.charCodeAt(charIndex + 2) != SongTagCode.effects) throw new Error("Invalid FM6op compact graph.");
+                        const graph = readFM6Graph(compressed, charIndex + 3);
+                        instrument.customAlgorithm.set(carrierCount, graph.rows);
+                        charIndex = graph.nextIndex;
                     }
                 }
                 if ((beforeNine && fromBeepBox) || (beforeFive && fromJummBox) || (beforeFour && fromGoldBox)) {
@@ -4803,23 +4909,10 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                 else {
                     instrument.feedbackType6Op = clamp(0, Config.feedbacks6Op.length, base64CharCodeToInt[compressed.charCodeAt(charIndex++)]);
                     instrument.customFeedbackType.fromPreset(instrument.feedbackType6Op);
-                    let tempModArray: number[][] = [];
                     if (compressed.charCodeAt(charIndex) == SongTagCode.effects) {
-                        let j: number = 0;
-                        charIndex++
-                        while (compressed.charCodeAt(charIndex) != SongTagCode.effects) {
-                            tempModArray[j] = [];
-                            let o: number = 0;
-                            while (compressed.charCodeAt(charIndex) != SongTagCode.operatorWaves) {
-                                tempModArray[j][o] = clamp(1, Config.operatorCount + 2, base64CharCodeToInt[compressed.charCodeAt(charIndex)]);
-                                o++
-                                charIndex++
-                            }
-                            j++;
-                            charIndex++
-                        }
-                        instrument.customFeedbackType.set(tempModArray);
-                        charIndex++; //???? weirdly needs to skip the end character or it'll use that next loop instead of like just moving to the next one itself
+                        const graph = readFM6Graph(compressed, charIndex + 1);
+                        instrument.customFeedbackType.set(graph.rows);
+                        charIndex = graph.nextIndex;
                     }
                 }
 
@@ -5045,6 +5138,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                 charIndex += subStringLength;
             } break;
             case SongTagCode.patterns: {
+                if (legacyMeterProfile && !this.meterProfile) this._applyMeterProfile(legacyMeterProfile);
                 let bitStringLength: number = 0;
                 let channelIndex: number;
                 let largerChords: boolean = !((beforeFour && fromJummBox) || fromBeepBox);
@@ -5477,6 +5571,10 @@ public getTunedFrequencyFromPitch(pitch: number): number {
     }
 
     public toJsonObject(enableIntro: boolean = true, loopCount: number = 1, enableOutro: boolean = true): Object {
+        const introBars: number = enableIntro ? this.loopStart : 0;
+        const loopEnd: number = this.loopStart + this.loopLength;
+        const repeats: number = Number.isFinite(loopCount) ? Math.max(1, Math.floor(loopCount)) : 1;
+        const loopBars: number = this.loopLength * repeats;
         const channelArray: Object[] = [];
         for (let channelIndex: number = 0; channelIndex < this.getChannelCount(); channelIndex++) {
             const channel: Channel = this.channels[channelIndex];
@@ -5493,19 +5591,20 @@ public getTunedFrequencyFromPitch(pitch: number): number {
             }
 
             const sequenceArray: number[] = [];
-            if (enableIntro) for (let i: number = 0; i < this.loopStart; i++) {
+            for (let i: number = 0; i < introBars; i++) {
                 sequenceArray.push(channel.bars[i]);
             }
-            for (let l: number = 0; l < loopCount; l++) for (let i: number = this.loopStart; i < this.loopStart + this.loopLength; i++) {
+            for (let l: number = 0; l < repeats; l++) for (let i: number = this.loopStart; i < loopEnd; i++) {
                 sequenceArray.push(channel.bars[i]);
             }
-            if (enableOutro) for (let i: number = this.loopStart + this.loopLength; i < this.barCount; i++) {
+            if (enableOutro) for (let i: number = loopEnd; i < this.barCount; i++) {
                 sequenceArray.push(channel.bars[i]);
             }
 
             const channelObject: any = {
                 "type": isModChannel ? "mod" : (isNoiseChannel ? "drum" : "pitch"),
                 "name": channel.name,
+                ...(channel.muted ? { "muted": true } : {}),
                 "instruments": instrumentArray,
                 "patterns": patternArray,
                 "sequence": sequenceArray,
@@ -5526,8 +5625,8 @@ public getTunedFrequencyFromPitch(pitch: number): number {
             "temperament": Config.temperaments[this.temperament].name,
             "referenceA4Hz": this.referenceA4Hz,
             "key": this.keys[this.key].name,
-            "introBars": this.loopStart,
-            "loopBars": this.loopLength,
+            "introBars": introBars,
+            "loopBars": loopBars,
             "beatsPerBar": this.beatsPerBar,
             ...(this.meterProfile ? { "meterProfile": this.meterProfile } : {}),
             "ticksPerBeat": Config.rhythms[this.rhythm].stepsPerBeat,
@@ -5540,7 +5639,6 @@ public getTunedFrequencyFromPitch(pitch: number): number {
             "limitRise": this.limitRise,
             "limitRatio": this.limitRatio,
             "compressionRatio": this.compressionRatio,
-            //"outroBars": this.barCount - this.loopStart - this.loopLength; // derive this from bar arrays?
             //"patternCount": this.patternsPerChannel, // derive this from pattern arrays?
             "layeredInstruments": this.layeredInstruments,
             "patternInstruments": this.patternInstruments,
@@ -5708,12 +5806,8 @@ public getTunedFrequencyFromPitch(pitch: number): number {
         this.patternsPerChannel = Math.min(maxPatterns, Config.barCountMax);
         this.barCount = Math.min(maxBars, Config.barCountMax);
 
-        if (jsonObject["introBars"] != undefined) {
-            this.loopStart = clamp(0, this.barCount, jsonObject["introBars"] | 0);
-        }
-        if (jsonObject["loopBars"] != undefined) {
-            this.loopLength = clamp(1, this.barCount - this.loopStart + 1, jsonObject["loopBars"] | 0);
-        }
+        this.loopStart = clamp(0, this.barCount, (jsonObject["introBars"] ?? this.loopStart) | 0);
+        this.loopLength = clamp(1, this.barCount - this.loopStart + 1, (jsonObject["loopBars"] ?? this.loopLength) | 0);
 
         const newPitchChannels: Channel[] = [];
         const newNoiseChannels: Channel[] = [];
@@ -5723,6 +5817,7 @@ public getTunedFrequencyFromPitch(pitch: number): number {
                 let channelObject: any = jsonObject["channels"][channelIndex];
 
                 const channel: Channel = new Channel();
+                channel.muted = channelObject["muted"] === true;
 
                 let isNoiseChannel: boolean = false;
                 let isModChannel: boolean = false;
@@ -7256,16 +7351,14 @@ export class Synth {
     }
 
     public computeLatestModValues(): void {
+        this.modValues = [];
+        this.nextModValues = [];
+        this.modInsValues = [];
+        this.nextModInsValues = [];
 
         if (this.song != null && this.song.modChannelCount > 0) {
-
-            // Clear all mod values, and set up temp variables for the time a mod would be set at.
             let latestModTimes: (number | null)[] = [];
             let latestModInsTimes: (number | null)[][][] = [];
-            this.modValues = [];
-            this.nextModValues = [];
-            this.modInsValues = [];
-            this.nextModInsValues = [];
             for (let channel: number = 0; channel < this.song.pitchChannelCount + this.song.noiseChannelCount; channel++) {
                 latestModInsTimes[channel] = [];
                 this.modInsValues[channel] = [];
@@ -7325,7 +7418,7 @@ export class Synth {
 
                             // Set modulator value, if it wasn't set in another pattern already scanned
                             for (let mod: number = 0; mod < Config.modCount; mod++) {
-                                if (latestPinParts[mod] != null) {
+                                if (latestPinParts[mod] != null && instrument.modulators[mod] != Config.modulators.dictionary["none"].index) {
                                     if (Config.modulators[instrument.modulators[mod]].forSong) {
                                         if (latestModTimes[instrument.modulators[mod]] == null || currentBar * Config.partsPerBeat * this.song.beatsPerBar + latestPinParts[mod] > (latestModTimes[instrument.modulators[mod]] as number)) {
                                             this.setModValue(latestPinValues[mod], latestPinValues[mod], mod, instrument.modChannels[mod], instrument.modInstruments[mod], instrument.modulators[mod]);
@@ -7583,6 +7676,10 @@ export class Synth {
         return this.getSamplesPerTick() * Config.ticksPerPart * Config.partsPerBeat * this.song.beatsPerBar;
     }
 
+    public getCurrentBar(): number {
+        return this.bar;
+    }
+
     public getTicksIntoBar(): number {
         return (this.beat * Config.partsPerBeat + this.part) * Config.ticksPerPart + this.tick;
     }
@@ -7594,6 +7691,7 @@ export class Synth {
         if (this.song == null) return 0;
         let partsInBar: number = Config.partsPerBeat * this.song.beatsPerBar;
         for (let channel: number = this.song.pitchChannelCount + this.song.noiseChannelCount; channel < this.song.getChannelCount(); channel++) {
+            if (this.song.channels[channel].muted) continue;
             let pattern: Pattern | null = this.song.getPattern(channel, bar);
             if (pattern != null) {
                 let instrument: Instrument = this.song.channels[channel].instruments[pattern.instruments[0]];
@@ -7627,6 +7725,7 @@ export class Synth {
 
         // Determine if any tempo or next bar mods happen anywhere in the window
         for (let channel: number = this.song.pitchChannelCount + this.song.noiseChannelCount; channel < this.song.getChannelCount(); channel++) {
+            if (this.song.channels[channel].muted) continue;
             for (let bar: number = startBar; bar < endBar; bar++) {
                 let pattern: Pattern | null = this.song.getPattern(channel, bar);
                 if (pattern != null) {
@@ -7650,6 +7749,7 @@ export class Synth {
 
             for (let bar: number = startBar - 1; bar >= 0; bar--) {
                 for (let channel: number = this.song.pitchChannelCount + this.song.noiseChannelCount; channel < this.song.getChannelCount(); channel++) {
+                    if (this.song.channels[channel].muted) continue;
                     let pattern = this.song.getPattern(channel, bar);
 
                     if (pattern != null) {
@@ -7712,6 +7812,7 @@ export class Synth {
                 if (hasTempoMods) {
                     let foundMod: boolean = false;
                     for (let channel: number = this.song.pitchChannelCount + this.song.noiseChannelCount; channel < this.song.getChannelCount(); channel++) {
+                        if (this.song.channels[channel].muted) continue;
                         if (foundMod == false) {
                             let pattern: Pattern | null = this.song.getPattern(channel, bar);
                             if (pattern != null) {
@@ -7722,8 +7823,9 @@ export class Synth {
                                         // Only the first tempo mod instrument for this bar will be checked (well, the first with a note in this bar).
                                         foundMod = true;
                                         // Need to re-sort the notes by start time to make the next part much less painful.
-                                        pattern.notes.sort(function (a, b) { return (a.start == b.start) ? a.pitches[0] - b.pitches[0] : a.start - b.start; });
-                                        for (const note of pattern.notes) {
+                                        const notes = pattern.notes.slice().sort((a, b) => a.start - b.start || a.pitches[0] - b.pitches[0]);
+                                        for (const note of notes) {
+                                            if (note.start >= partsInBar) break;
                                             if (note.pitches[0] == (Config.modCount - 1 - mod)) {
                                                 // Compute samples up to this note
                                                 totalSamples += (Math.min(partsInBar - currentPart, note.start - currentPart)) * Config.ticksPerPart * this.getSamplesPerTickSpecificBPM(prevTempo);
@@ -7796,7 +7898,8 @@ export class Synth {
         }
         else {
             // No tempo or next bar mods... phew! Just calculate normally.
-            return this.getSamplesPerBar() * this.getTotalBars(enableIntro, enableOutro, loop);
+            return Math.ceil(this.getSamplesPerTickSpecificBPM(prevTempo) * Config.ticksPerPart * Config.partsPerBeat
+                * this.song.beatsPerBar * this.getTotalBars(enableIntro, enableOutro, loop));
         }
     }
 
@@ -8126,17 +8229,20 @@ export class Synth {
         }
     }
 
-    public synthesize(outputDataL: Float32Array, outputDataR: Float32Array, outputBufferLength: number, playSong: boolean = true): void {
+    /** Return frames rendered. An exclusive bar boundary lets export stop on the playback clock. */
+    public synthesize(outputDataL: Float32Array, outputDataR: Float32Array, outputBufferLength: number, playSong: boolean = true, endBar: number | null = null): number {
         if (this.song == null) {
             for (let i: number = 0; i < outputBufferLength; i++) {
                 outputDataL[i] = 0.0;
                 outputDataR[i] = 0.0;
             }
             this.deactivateAudio();
-            return;
+            return 0;
         }
+        if (playSong && this.bar === endBar) return 0;
 
         const song: Song = this.song;
+        const partsPerBar: number = Math.round(song.beatsPerBar * Config.partsPerBeat);
         this.song.inVolumeCap = 0.0 // Reset volume cap for this run
         this.song.outVolumeCap = 0.0;
 
@@ -8149,7 +8255,7 @@ export class Synth {
             this.isAtStartOfTick = true;
         }
         if (playSong) {
-            if (this.beat >= song.beatsPerBar) {
+            if (this.getCurrentPart() >= partsPerBar) {
                 this.beat = 0;
                 this.part = 0;
                 this.tick = 0;
@@ -8161,7 +8267,7 @@ export class Synth {
                 if (this.bar <= this.prevBar && this.loopRepeatCount > 0) this.loopRepeatCount--;
 
             }
-            if (this.bar >= song.barCount) {
+            if (this.bar >= song.barCount && this.bar !== endBar) {
                 this.bar = 0;
                 if (this.loopRepeatCount != -1) {
                     ended = true;
@@ -8180,15 +8286,17 @@ export class Synth {
 
         // Post processing parameters:
         const volume: number = +this.volume;
-        const limitDecay: number = 1.0 - Math.pow(0.5, 4.0 / this.samplesPerSecond);
-        const limitRise: number = 1.0 - Math.pow(0.5, 4000.0 / this.samplesPerSecond);
+        const decayRate: number = song.limitDecay >= 1 && song.limitDecay <= 30 ? song.limitDecay : 4.0;
+        const riseRate: number = song.limitRise >= 2000 && song.limitRise <= 10000 ? song.limitRise : 4000.0;
+        const limitDecay: number = 1.0 - Math.pow(0.5, decayRate / this.samplesPerSecond);
+        const limitRise: number = 1.0 - Math.pow(0.5, riseRate / this.samplesPerSecond);
         let limit: number = +this.limit;
 
         let bufferIndex: number = 0;
-        while (bufferIndex < outputBufferLength && !ended) {
+        while (bufferIndex < outputBufferLength && !ended && (!playSong || this.bar !== endBar)) {
 
             this.nextBar = this.getNextBar();
-            if (this.nextBar >= song.barCount) this.nextBar = null;
+            if (this.nextBar >= song.barCount || this.nextBar === endBar) this.nextBar = null;
 
             const samplesLeftInBuffer: number = outputBufferLength - bufferIndex;
             const samplesLeftInTick: number = Math.ceil(this.tickSampleCountdown);
@@ -8218,6 +8326,7 @@ export class Synth {
             if (this.wantToSkip) {
                 this.wantToSkip = false;
                 this.skipBar();
+                if (this.bar === endBar) break;
             }
 
             for (let channelIndex: number = 0; channelIndex < song.pitchChannelCount + song.noiseChannelCount; channelIndex++) {
@@ -8345,16 +8454,9 @@ export class Synth {
                 const absR: number = sampleR < 0.0 ? -sampleR : sampleR;
                 const abs: number = absL > absR ? absL : absR;
                 this.song.inVolumeCap = (this.song.inVolumeCap > abs ? this.song.inVolumeCap : abs); // Analytics, spit out raw input volume
-                // Determines which formula to use. 0 when volume is between [0, compressionThreshold], 1 when between (compressionThreshold, limitThreshold], 2 above
-                const limitRange: number = (+(abs > song.compressionThreshold)) + (+(abs > song.limitThreshold));
-                // Determine the target amplification based on the range of the curve
-                const limitTarget: number =
-                    (+(limitRange == 0)) * (((abs + 1 - song.compressionThreshold) * 0.8 + 0.25) * song.compressionRatio + 1.05 * (1 - song.compressionRatio))
-                    + (+(limitRange == 1)) * (1.05)
-                    + (+(limitRange == 2)) * (1.05 * ((abs + 1 - song.limitThreshold) * song.limitRatio + (1 - song.limitThreshold)));
-                // Move the limit towards the target
-                limit += ((limitTarget - limit) * (limit < limitTarget ? limitRise : limitDecay));
-                const limitedVolume = volume / (limit >= 1 ? limit * 1.05 : limit * 0.8 + 0.25);
+                const limitTarget: number = getLimiterTarget(abs, song);
+                limit += (limitTarget - limit) * (limit < limitTarget ? limitRise : limitDecay);
+                const limitedVolume: number = volume / getLimiterDivisor(limit);
                 outputDataL[i] = sampleL * limitedVolume;
                 outputDataR[i] = sampleR * limitedVolume;
 
@@ -8436,28 +8538,26 @@ export class Synth {
 
                     if (this.part == Config.partsPerBeat) {
                         this.part = 0;
+                        if (playSong) this.beat++;
+                    }
 
-                        if (playSong) {
-                            this.beat++;
-                            if (this.beat == song.beatsPerBar) {
-                                // bar changed, reset for next bar:
-                                this.beat = 0;
+                    if (playSong && this.getCurrentPart() >= partsPerBar) {
+                        this.beat = 0;
+                        this.part = 0;
 
-                                if (this.countInMetronome) {
-                                    this.countInMetronome = false;
-                                } else {
-                                    this.prevBar = this.bar;
-                                    this.bar = this.getNextBar();
-                                    if (this.bar <= this.prevBar && this.loopRepeatCount > 0) this.loopRepeatCount--;
+                        if (this.countInMetronome) {
+                            this.countInMetronome = false;
+                        } else {
+                            this.prevBar = this.bar;
+                            this.bar = this.getNextBar();
+                            if (this.bar <= this.prevBar && this.loopRepeatCount > 0) this.loopRepeatCount--;
 
-                                    if (this.bar >= song.barCount) {
-                                        this.bar = 0;
-                                        if (this.loopRepeatCount != -1) {
-                                            ended = true;
-                                            this.resetEffects();
-                                            this.pause();
-                                        }
-                                    }
+                            if (this.bar >= song.barCount && this.bar !== endBar) {
+                                this.bar = 0;
+                                if (this.loopRepeatCount != -1) {
+                                    ended = true;
+                                    this.resetEffects();
+                                    this.pause();
                                 }
                             }
                         }
@@ -8520,6 +8620,7 @@ export class Synth {
             samplesAccumulated = 0;
         }
         */
+        return bufferIndex;
     }
 
     private freeTone(tone: Tone): void {
@@ -9444,18 +9545,19 @@ export class Synth {
         if (effectsIncludeDetune(instrument.effects) || this.isModActive(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex)) {
             const envelopeStart: number = envelopeStarts[EnvelopeComputeIndex.detune];
             const envelopeEnd: number = envelopeEnds[EnvelopeComputeIndex.detune];
-            let modDetuneStart: number = instrument.detune;
-            let modDetuneEnd: number = instrument.detune;
+            let detuneStart: number = Synth.detuneToCents(instrument.detune);
+            let detuneEnd: number = detuneStart;
             if (this.isModActive(Config.modulators.dictionary["detune"].index, channelIndex, tone.instrumentIndex)) {
-                modDetuneStart = this.getModValue(Config.modulators.dictionary["detune"].index, channelIndex, tone.instrumentIndex, false) + Config.detuneCenter;
-                modDetuneEnd = this.getModValue(Config.modulators.dictionary["detune"].index, channelIndex, tone.instrumentIndex, true) + Config.detuneCenter;
+                detuneStart = this.getModValue(Config.modulators.dictionary["detune"].index, channelIndex, tone.instrumentIndex, false);
+                detuneEnd = this.getModValue(Config.modulators.dictionary["detune"].index, channelIndex, tone.instrumentIndex, true);
             }
             if (this.isModActive(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex)) {
-                modDetuneStart += 4 * this.getModValue(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex, false);
-                modDetuneEnd += 4 * this.getModValue(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex, true);
+                detuneStart += 4 * this.getModValue(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex, false);
+                detuneEnd += 4 * this.getModValue(Config.modulators.dictionary["song detune"].index, channelIndex, tone.instrumentIndex, true);
             }
-            intervalStart += Synth.detuneToCents((modDetuneStart) * envelopeStart) * song.pitchesPerOctave / (12.0 * 100.0);
-            intervalEnd += Synth.detuneToCents((modDetuneEnd) * envelopeEnd) * song.pitchesPerOctave / (12.0 * 100.0);
+            // Scale the signed offset, so a zero envelope returns to neutral.
+            intervalStart += detuneStart * envelopeStart * song.pitchesPerOctave / (12.0 * 100.0);
+            intervalEnd += detuneEnd * envelopeEnd * song.pitchesPerOctave / (12.0 * 100.0);
         }
 
         if (effectsIncludeVibrato(instrument.effects)) {

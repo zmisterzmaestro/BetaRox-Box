@@ -42,6 +42,7 @@ export class RecordingSetupPrompt implements Prompt {
 		h2("Note Recording Setup"),
 		div({style: "display: grid; overflow-y: auto; overflow-x: hidden; flex-shrink: 1;"},
 			p("BetaRox can record notes as you perform them. You can start recording by pressing Ctrl+Space (or " + EditorConfig.ctrlSymbol + "P)."),
+			p("Recording replaces the existing note pattern in a bar when the first note is recorded there. Overdub is not supported."),
 			label({style: "display: flex; flex-direction: row; align-items: center; height: 2em; justify-content: flex-end;"},
 				"Add ● record button next to ▶ play button:",
 				this._showRecordButton,

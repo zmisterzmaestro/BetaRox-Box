@@ -1377,32 +1377,82 @@ export class ChangeLimiterSettings extends Change {
     }
 }
 
-export class ChangeChannelOrder extends Change {
-    constructor(doc: SongDocument, selectionMin: number, selectionMax: number, offset: number) {
-        super();
-        // Change the order of two channels by swapping.
-        doc.song.channels.splice(selectionMin + offset, 0, ...doc.song.channels.splice(selectionMin, selectionMax - selectionMin + 1));
+function unsetModulationTarget(instrument: Instrument, lane: number): void {
+    instrument.modChannels[lane] = -2;
+    instrument.modInstruments[lane] = 0;
+    instrument.modulators[lane] = Config.modulators.dictionary["none"].index;
+    instrument.modFilterTypes[lane] = 0;
+}
 
-        // Update mods for each channel
-        selectionMax = Math.max(selectionMax, selectionMin);
-        for (let channelIndex: number = doc.song.pitchChannelCount + doc.song.noiseChannelCount; channelIndex < doc.song.getChannelCount(); channelIndex++) {
-            for (let instrumentIdx: number = 0; instrumentIdx < doc.song.channels[channelIndex].instruments.length; instrumentIdx++) {
-                let instrument: Instrument = doc.song.channels[channelIndex].instruments[instrumentIdx];
-                for (let i: number = 0; i < Config.modCount; i++) {
-                    if (instrument.modChannels[i] >= selectionMin && instrument.modChannels[i] <= selectionMax) {
-                        instrument.modChannels[i] += offset;
-                    }
-                    else if (instrument.modChannels[i] >= selectionMin + offset && instrument.modChannels[i] <= selectionMax + offset) {
-                        instrument.modChannels[i] -= offset * (selectionMax - selectionMin + 1);
+function remapModulationChannels(song: Song, oldChannels: readonly Channel[]): void {
+    const audioChannelCount: number = song.pitchChannelCount + song.noiseChannelCount;
+    const newIndices: number[] = oldChannels.map(channel => song.channels.indexOf(channel));
+    for (const channel of song.channels.slice(audioChannelCount)) {
+        for (const instrument of channel.instruments) {
+            for (let lane: number = 0; lane < Config.modCount; lane++) {
+                const oldIndex: number = instrument.modChannels[lane];
+                if (oldIndex < 0) continue;
+                const newIndex: number = newIndices[oldIndex] ?? -1;
+                if (newIndex < 0 || newIndex >= audioChannelCount) {
+                    unsetModulationTarget(instrument, lane);
+                } else {
+                    instrument.modChannels[lane] = newIndex;
+                }
+            }
+        }
+    }
+}
+
+function remapModulationInstruments(song: Song, channelIndex: number, oldCount: number, firstChangedIndex: number): void {
+    const newCount: number = song.channels[channelIndex].instruments.length;
+    if (oldCount == newCount) return;
+    const countDelta: number = newCount - oldCount;
+    const removedEnd: number = firstChangedIndex + Math.max(0, -countDelta);
+    for (const channel of song.channels.slice(song.pitchChannelCount + song.noiseChannelCount)) {
+        for (const instrument of channel.instruments) {
+            for (let lane: number = 0; lane < Config.modCount; lane++) {
+                if (instrument.modChannels[lane] != channelIndex) continue;
+                const target: number = instrument.modInstruments[lane];
+                if (target >= oldCount) {
+                    // All and Active are stored immediately after the destination's instruments.
+                    instrument.modInstruments[lane] = newCount + (target == oldCount ? 0 : 1);
+                } else if (target >= firstChangedIndex) {
+                    if (target < removedEnd) {
+                        unsetModulationTarget(instrument, lane);
+                    } else {
+                        instrument.modInstruments[lane] += countDelta;
                     }
                 }
             }
         }
+    }
+}
+
+function refreshModulationAfterStructureChange(doc: SongDocument): void {
+    doc.synth.heldMods = [];
+    for (const channel of doc.song.channels.slice(0, doc.song.pitchChannelCount + doc.song.noiseChannelCount)) {
+        for (const instrument of channel.instruments) {
+            instrument.tmpEqFilterStart = instrument.eqFilter;
+            instrument.tmpEqFilterEnd = null;
+            instrument.tmpNoteFilterStart = instrument.noteFilter;
+            instrument.tmpNoteFilterEnd = null;
+        }
+    }
+    doc.synth.computeLatestModValues();
+}
+
+export class ChangeChannelOrder extends Change {
+    constructor(doc: SongDocument, selectionMin: number, selectionMax: number, offset: number) {
+        super();
+        const oldChannels: Channel[] = doc.song.channels.slice();
+        const movedChannels: Channel[] = doc.song.channels.splice(selectionMin, selectionMax - selectionMin + 1);
+        doc.song.channels.splice(selectionMin + offset, 0, ...movedChannels);
+        remapModulationChannels(doc.song, oldChannels);
+        refreshModulationAfterStructureChange(doc);
 
         doc.recalcChannelNames = true;
         doc.notifier.changed();
         this._didSomething();
-
     }
 }
 
@@ -1436,7 +1486,9 @@ export class ChangeChannelCount extends Change {
                         newChannels[channelIndex].octave = octave;
                         for (let j: number = 0; j < Config.instrumentCountMin; j++) {
                             const instrument: Instrument = new Instrument(isNoise, isMod);
-                            if (!isMod) {
+                            if (isMod) {
+                                instrument.setTypeAndReset(InstrumentType.mod, false, true);
+                            } else {
                                 const presetValue: number = pickRandomPresetValue(isNoise);
                                 const preset: Preset = EditorConfig.valueToPreset(presetValue)!;
                                 instrument.fromJsonObject(preset.settings, isNoise, isMod, doc.song.rhythm == 0 || doc.song.rhythm == 2, doc.song.rhythm >= 2);
@@ -1458,7 +1510,7 @@ export class ChangeChannelCount extends Change {
             changeGroup(newNoiseChannelCount, doc.song.noiseChannelCount, newPitchChannelCount, doc.song.pitchChannelCount, 0, true, false);
             changeGroup(newModChannelCount, doc.song.modChannelCount, newNoiseChannelCount + newPitchChannelCount, doc.song.pitchChannelCount + doc.song.noiseChannelCount, 0, false, true);
 
-            let oldPitchCount: number = doc.song.pitchChannelCount;
+            const oldChannels: Channel[] = doc.song.channels.slice();
             doc.song.pitchChannelCount = newPitchChannelCount;
             doc.song.noiseChannelCount = newNoiseChannelCount;
             doc.song.modChannelCount = newModChannelCount;
@@ -1470,26 +1522,9 @@ export class ChangeChannelCount extends Change {
 
             doc.channel = Math.min(doc.channel, newPitchChannelCount + newNoiseChannelCount + newModChannelCount - 1);
 
-            // Determine if any mod instruments now refer to an invalid channel. Unset them if so
-            for (let channelIndex: number = doc.song.pitchChannelCount + doc.song.noiseChannelCount; channelIndex < doc.song.getChannelCount(); channelIndex++) {
-                for (let instrumentIdx: number = 0; instrumentIdx < doc.song.channels[channelIndex].instruments.length; instrumentIdx++) {
-                    for (let mod: number = 0; mod < Config.modCount; mod++) {
-
-                        let instrument: Instrument = doc.song.channels[channelIndex].instruments[instrumentIdx];
-                        let modChannel: number = instrument.modChannels[mod];
-
-                        // Boundary checking
-                        if ((modChannel >= doc.song.pitchChannelCount && modChannel < oldPitchCount) || modChannel >= doc.song.pitchChannelCount + doc.song.noiseChannelCount) {
-                            instrument.modulators[mod] = Config.modulators.dictionary["none"].index;
-                        }
-
-                        // Bump indices - new pitch channel added, bump all noise mods.
-                        if (modChannel >= oldPitchCount && oldPitchCount < newPitchChannelCount) {
-                            instrument.modChannels[mod] += newPitchChannelCount - oldPitchCount;
-                        }
-                    }
-                }
-            }
+            remapModulationChannels(doc.song, oldChannels);
+            refreshModulationAfterStructureChange(doc);
+            doc.recalcChannelNames = true;
 
             doc.notifier.changed();
 
@@ -1508,13 +1543,13 @@ export class ChangeAddChannel extends ChangeGroup {
         const newModChannelCount: number = doc.song.modChannelCount + (isNoise || !isMod ? 0 : 1);
 
         if (newPitchChannelCount <= Config.pitchChannelCountMax && newNoiseChannelCount <= Config.noiseChannelCountMax && newModChannelCount <= Config.modChannelCountMax) {
-            const addedChannelIndex: number = isNoise ? doc.song.pitchChannelCount + doc.song.noiseChannelCount : doc.song.pitchChannelCount;
+            const addedChannelIndex: number = isMod ? doc.song.getChannelCount()
+                : isNoise ? doc.song.pitchChannelCount + doc.song.noiseChannelCount : doc.song.pitchChannelCount;
             this.append(new ChangeChannelCount(doc, newPitchChannelCount, newNoiseChannelCount, newModChannelCount));
             if (addedChannelIndex - 1 >= index) {
                 this.append(new ChangeChannelOrder(doc, index, addedChannelIndex - 1, 1));
             }
 
-            doc.synth.computeLatestModValues();
             doc.recalcChannelNames = true;
 		}
 	}
@@ -1524,22 +1559,7 @@ export class ChangeRemoveChannel extends ChangeGroup {
 	constructor(doc: SongDocument, minIndex: number, maxIndex: number) {
         super();
 
-        const oldMax: number = maxIndex;
-
-        // Update modulators - if a higher index was removed, shift down
-        for (let modChannel: number = doc.song.pitchChannelCount + doc.song.noiseChannelCount; modChannel < doc.song.channels.length; modChannel++) {
-            for (let instrumentIndex: number = 0; instrumentIndex < doc.song.channels[modChannel].instruments.length; instrumentIndex++) {
-                const modInstrument: Instrument = doc.song.channels[modChannel].instruments[instrumentIndex];
-                for (let mod: number = 0; mod < Config.modCount; mod++) {
-                    if (modInstrument.modChannels[mod] >= minIndex && modInstrument.modChannels[mod] <= oldMax) {
-                        this.append(new ChangeModChannel(doc, mod, 0, modInstrument));
-                    }
-                    else if (modInstrument.modChannels[mod] > oldMax) {
-                        this.append(new ChangeModChannel(doc, mod, modInstrument.modChannels[mod] - (oldMax - minIndex + 1) + 2, modInstrument));
-                    }
-                }
-            }
-        }
+        const oldChannels: Channel[] = doc.song.channels.slice();
 
 		while (maxIndex >= minIndex) {
             const isNoise: boolean = doc.song.getChannelIsNoise(maxIndex);
@@ -1555,6 +1575,7 @@ export class ChangeRemoveChannel extends ChangeGroup {
             maxIndex--;
 		}
 		
+        remapModulationChannels(doc.song, oldChannels);
         if (doc.song.pitchChannelCount < Config.pitchChannelCountMin) {
             this.append(new ChangeChannelCount(doc, Config.pitchChannelCountMin, doc.song.noiseChannelCount, doc.song.modChannelCount));
         }
@@ -1564,7 +1585,7 @@ export class ChangeRemoveChannel extends ChangeGroup {
 
 		this.append(new ChangeChannelBar(doc, Math.max(0, minIndex - 1), doc.bar));
 
-        doc.synth.computeLatestModValues();
+        refreshModulationAfterStructureChange(doc);
 
 		this._didSomething();
 		doc.notifier.changed();
@@ -2365,28 +2386,14 @@ export class ChangeAddChannelInstrument extends Change {
         instrument.fromJsonObject(preset.settings, isNoise, isMod, false, false, 1);
         instrument.preset = presetValue;
         instrument.volume = 0;
+        const oldCount: number = channel.instruments.length;
         channel.instruments.push(instrument);
         if (!isMod) { // Mod channels lose information when changing set instrument
             doc.viewedInstrument[doc.channel] = channel.instruments.length - 1;
         }
 
-        // Determine if any mod instruments were setting 'all' or 'active'. If so, bump indices since there is now a new instrument in the list.
-        for (let channelIndex: number = doc.song.pitchChannelCount + doc.song.noiseChannelCount; channelIndex < doc.song.getChannelCount(); channelIndex++) {
-            for (let instrumentIndex: number = 0; instrumentIndex < doc.song.channels[channelIndex].instruments.length; instrumentIndex++) {
-                for (let mod: number = 0; mod < Config.modCount; mod++) {
-
-                    let instrument: Instrument = doc.song.channels[channelIndex].instruments[instrumentIndex];
-                    let modInstrument: number = instrument.modInstruments[mod];
-                    let modChannel: number = instrument.modChannels[mod];
-
-                    if (modInstrument >= doc.song.channels[channelIndex].instruments.length && modChannel == doc.channel) {
-                        instrument.modInstruments[mod]++;
-                    }
-                }
-            }
-        }
-        // Also, make synth re-compute mod values, since 'all'/'active' mods now retroactively apply to this new instrument.
-        doc.synth.computeLatestModValues();
+        remapModulationInstruments(doc.song, doc.channel, oldCount, oldCount);
+        refreshModulationAfterStructureChange(doc);
 
         doc.notifier.changed();
         this._didSomething();
@@ -2399,6 +2406,7 @@ export class ChangeRemoveChannelInstrument extends Change {
         const channel: Channel = doc.song.channels[doc.channel];
         if (channel.instruments.length <= Config.instrumentCountMin) return;
         const removedIndex: number = doc.viewedInstrument[doc.channel];
+        const oldCount: number = channel.instruments.length;
         channel.instruments.splice(removedIndex, 1);
         if (doc.song.patternInstruments) {
             for (const pattern of channel.patterns) {
@@ -2416,30 +2424,8 @@ export class ChangeRemoveChannelInstrument extends Change {
             }
         }
 
-        // Determine if any mod instruments now refer to an invalid instrument number. Unset them if so
-        for (let channelIndex: number = doc.song.pitchChannelCount + doc.song.noiseChannelCount; channelIndex < doc.song.getChannelCount(); channelIndex++) {
-            for (let instrumentIdx: number = 0; instrumentIdx < doc.song.channels[channelIndex].instruments.length; instrumentIdx++) {
-                for (let mod: number = 0; mod < Config.modCount; mod++) {
-
-                    let instrument: Instrument = doc.song.channels[channelIndex].instruments[instrumentIdx];
-                    let modInstrument: number = instrument.modInstruments[mod];
-                    let modChannel: number = instrument.modChannels[mod];
-
-                    if (modChannel == doc.channel) {
-                        // Boundary checking - check if setting was 'all' or 'active' previously
-                        if (modInstrument > doc.song.channels[channelIndex].instruments.length) {
-                            instrument.modInstruments[mod]--;
-                        }
-                        // Boundary checking - check if setting was set to the last instrument before splice
-                        else if (modInstrument == doc.song.channels[channelIndex].instruments.length) {
-                            instrument.modInstruments[mod] = 0;
-                            instrument.modulators[mod] = 0;
-                        }
-                    }
-
-                }
-            }
-        }
+        remapModulationInstruments(doc.song, doc.channel, oldCount, removedIndex);
+        refreshModulationAfterStructureChange(doc);
 
         doc.notifier.changed();
         this._didSomething();
@@ -2466,10 +2452,13 @@ export class ChangeInstrumentsFlags extends Change {
         doc.song.layeredInstruments = newLayeredInstruments;
         doc.song.patternInstruments = newPatternInstruments;
 
+        const maxInstruments: number = doc.song.getMaxInstrumentsPerChannel();
         for (let channelIndex: number = 0; channelIndex < doc.song.getChannelCount(); channelIndex++) {
             const channel: Channel = doc.song.channels[channelIndex];
-            if (channel.instruments.length > doc.song.getMaxInstrumentsPerChannel()) {
-                channel.instruments.length = doc.song.getMaxInstrumentsPerChannel();
+            const oldCount: number = channel.instruments.length;
+            if (oldCount > maxInstruments) {
+                channel.instruments.length = maxInstruments;
+                remapModulationInstruments(doc.song, channelIndex, oldCount, maxInstruments);
             }
             for (let j: number = 0; j < doc.song.patternsPerChannel; j++) {
                 const pattern: Pattern = channel.patterns[j];
@@ -2484,8 +2473,7 @@ export class ChangeInstrumentsFlags extends Change {
             }
         }
 
-
-
+        refreshModulationAfterStructureChange(doc);
         doc.notifier.changed();
         this._didSomething();
     }
@@ -3319,14 +3307,14 @@ export function setDefaultInstruments(song: Song): void {
 }
 
 export class ChangeSong extends ChangeGroup {
-    constructor(doc: SongDocument, newHash: string) {
+    constructor(doc: SongDocument, newHash: string, legacyMeterProfile: MeterProfile | null = null) {
         super();
         let pitchChannelCount = doc.song.pitchChannelCount;
         let noiseChannelCount = doc.song.noiseChannelCount;
         let modChannelCount = doc.song.modChannelCount;
         doc.synth.clearTemporaryLoop();
         doc.synth.heldMods = [];
-        doc.song.fromBase64String(newHash);
+        doc.song.fromBase64String(newHash, legacyMeterProfile);
         doc.recalcChannelNames = true;
         if (pitchChannelCount != doc.song.pitchChannelCount || noiseChannelCount != doc.song.noiseChannelCount || modChannelCount != doc.song.modChannelCount) {
             ColorConfig.resetColors();

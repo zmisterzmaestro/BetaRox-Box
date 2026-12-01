@@ -8,6 +8,8 @@ const engine = { URL, document: { title: "" }, navigator: { platform: "Linux", u
 runInNewContext(readFileSync("goldbox/website/beepbox_synth.js", "utf8"), engine);
 const { Song, Note } = engine.beepbox;
 
+test.use({ serviceWorkers: "block" });
+
 test("channel names survive editing, reordering, undo, sharing and reopening", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
     // Serve the production page's exact CDN dependencies locally for this test.
@@ -39,15 +41,8 @@ test("channel names survive editing, reordering, undo, sharing and reopening", a
     await labels.last().press("Tab");
     await expect.poll(() => expectedNames().at(-1)).toBe("Drums");
 
-    await menu("enableChannelMuting").selectOption("enableChannelMuting");
-    const firstMuteRow = page.locator(".muteEditor .mute-button").first().locator("..");
-    await firstMuteRow.scrollIntoViewIfNeeded();
-    const row = await firstMuteRow.boundingBox();
-    const middle = row.y + row.height / 2;
-    // The transparent channel menu becomes the pointer target when the number is hovered.
-    await page.mouse.move(row.x + 5, middle);
-    await page.mouse.move(row.x + 26, middle);
-    await menu("chnDown").selectOption("chnDown");
+    const channelActions = page.getByRole("combobox", { name: "Channel actions for " + lead, exact: true });
+    await channelActions.selectOption("chnDown");
     await expect.poll(() => expectedNames()[1]).toBe(lead);
     await expect(labels.first()).toHaveValue("");
     await menu("undo").selectOption("undo");
@@ -80,7 +75,7 @@ test("channel names survive editing, reordering, undo, sharing and reopening", a
 
     const exploration = page.locator("#betarox-player-link");
     await exploration.focus();
-    expect(new URL(await exploration.getAttribute("href")).searchParams.get("bn")).toBe(named.searchParams.get("bn"));
+    expect(new URL(await exploration.getAttribute("href"), page.url()).searchParams.get("bn")).toBe(named.searchParams.get("bn"));
     await page.goto(stripped.href);
     await expect(labels.nth(1)).toHaveValue("");
     await page.goto(named.href);

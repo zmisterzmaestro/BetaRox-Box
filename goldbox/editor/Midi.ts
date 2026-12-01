@@ -1,5 +1,8 @@
 // Copyright (c) 2012-2022 John Nesky and contributing authors, distributed under the MIT license, see accompanying the LICENSE.md file.
 
+import { Config } from "../synth/SynthConfig";
+import type { Song } from "../synth/synth";
+
 export const defaultMidiExpression: number = 0x7F;
 export const defaultMidiPitchBend: number = 0x2000;
 
@@ -165,4 +168,58 @@ export function midiExpressionToVolumeMult(expression: number): number {
 }
 export function volumeMultToMidiExpression(volumeMult: number): number {
 	return Math.pow(volumeMult, 0.25) * 127;
+}
+
+/** MIDI tempos are steps. Sample native ramps at the editor's part boundaries. */
+export function getMidiTempoEvents(song: Song, bars: readonly number[], partsPerBar: number): { part: number, bpm: number }[] {
+	const tempo = Config.modulators.dictionary["tempo"];
+	const sourceTempos: { part: number, bpm: number }[][] = [];
+	const openingTempos: number[] = [song.getBeatsPerMinute()];
+	for (let bar: number = 0; bar < song.barCount; bar++) {
+		const active: (number | undefined)[] = [];
+		const ending: (number | undefined)[] = [];
+		for (let channelIndex: number = song.pitchChannelCount + song.noiseChannelCount; channelIndex < song.getChannelCount(); channelIndex++) {
+			const channel = song.channels[channelIndex];
+			if (channel.muted) continue;
+			const pattern = song.getPattern(channelIndex, bar);
+			if (pattern == null) continue;
+			const instrument = channel.instruments[pattern.instruments[0]];
+			for (const note of pattern.notes) {
+				const lane: number = Config.modCount - 1 - note.pitches[0];
+				if (instrument.modulators[lane] != tempo.index || instrument.modChannels[lane] != -1) continue;
+				for (let pinIndex: number = 1; pinIndex < note.pins.length; pinIndex++) {
+					const previous = note.pins[pinIndex - 1];
+					const next = note.pins[pinIndex];
+					for (let time: number = previous.time; time < next.time && note.start + time < partsPerBar; time++) {
+						const fraction: number = (time - previous.time) / (next.time - previous.time);
+						active[note.start + time] = tempo.convertRealFactor + previous.size + fraction * (next.size - previous.size);
+					}
+				}
+				if (note.end <= partsPerBar) ending[note.end] = tempo.convertRealFactor + note.pins[note.pins.length - 1].size;
+			}
+		}
+
+		const events: { part: number, bpm: number }[] = [];
+		for (let part: number = 0; part <= partsPerBar; part++) {
+			const bpm: number | undefined = active[part] ?? ending[part];
+			if (bpm != null && events[events.length - 1]?.bpm != bpm) events.push({ part, bpm });
+		}
+		sourceTempos.push(events);
+		openingTempos.push(events[events.length - 1]?.bpm ?? openingTempos[bar]);
+	}
+
+	if (bars.length == 0) return [];
+	// Inherit the tempo before the export starts, then let it carry through repeated bars.
+	const result: { part: number, bpm: number }[] = [{ part: 0, bpm: openingTempos[bars[0]] }];
+	const endPart: number = bars.length * partsPerBar;
+	for (const [index, bar] of bars.entries()) {
+		for (const event of sourceTempos[bar]) {
+			const part: number = index * partsPerBar + event.part;
+			if (part >= endPart) break;
+			const previous = result[result.length - 1];
+			if (previous.part == part) previous.bpm = event.bpm;
+			else if (previous.bpm != event.bpm) result.push({ part, bpm: event.bpm });
+		}
+	}
+	return result;
 }

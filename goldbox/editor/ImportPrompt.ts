@@ -10,6 +10,7 @@ import { ChangeGroup } from "./Change";
 import { removeDuplicatePatterns, ChangeSong, ChangeReplacePatterns } from "./changes";
 import { AnalogousDrum, analogousDrumMap, MidiChunkType, MidiFileFormat, MidiEventType, MidiControlEventMessage, MidiMetaEventMessage, MidiRegisteredParameterNumberMSB, MidiRegisteredParameterNumberLSB, midiVolumeToVolumeMult, midiExpressionToVolumeMult } from "./Midi";
 import { ArrayBufferReader } from "./ArrayBufferReader";
+import { createMeterPreset, meterDurationParts, MeterProfile, NoteDenominator } from "../synth/Meter";
 
 	const {button, p, div, h2, input} = HTML;
 
@@ -62,9 +63,11 @@ export class ImportPrompt implements Prompt {
 		} else if (extension == "midi" || extension == "mid") {
 			const reader: FileReader = new FileReader();
 			reader.addEventListener("load", (event: Event): void => {
-				this._doc.prompt = null;
-				this._doc.goBackToStart();
-				this._parseMidiFile(<ArrayBuffer>reader.result);
+				try {
+					this._parseMidiFile(<ArrayBuffer>reader.result);
+				} catch (error) {
+					window.alert("Could not import MIDI: " + (error instanceof Error ? error.message : String(error)));
+				}
 			});
 			reader.readAsArrayBuffer(file);
 		} else {
@@ -118,6 +121,9 @@ export class ImportPrompt implements Prompt {
 		const fileFormat: number = headerReader.readUint16();
 		/*const trackCount: number =*/ headerReader.readUint16();
 		const midiTicksPerBeat: number = headerReader.readUint16();
+		if (midiTicksPerBeat == 0 || (midiTicksPerBeat & 0x8000) != 0) {
+			throw new Error("This file needs a positive quarter-note tick division. SMPTE time divisions are unsupported.");
+		}
 			
 		// Midi tracks are generally intended to be played in parallel, but in the format
 		// MidiFileFormat.independentTracks, they are played in sequence. Make a list of all
@@ -166,7 +172,11 @@ export class ImportPrompt implements Prompt {
 			const pitchBendEvents: PitchBendEvent[][] = [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]];
 		const noteSizeEvents: NoteSizeEvent[][] = [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]];
 		let microsecondsPerBeat: number = 500000; // Tempo in microseconds per "quarter" note, commonly known as a "beat", default is equivalent to 120 beats per minute.
-		let beatsPerBar: number = 8;
+		let numerator: number = 4;
+		let denominatorExponent: number = 2;
+		let clocksPerClick: number = 24;
+		let tempoChanges: boolean = false;
+		let meterChanges: boolean = false;
 		let numSharps: number = 0;
 		let isMinor: boolean = false;
 			
@@ -289,27 +299,24 @@ export class ImportPrompt implements Prompt {
 									foundTrackEndEvent = true;
 									track.reader.skipBytes(length);
 								} else if (message == MidiMetaEventMessage.tempo) {
-									microsecondsPerBeat = track.reader.readUint24();
+									const tempo: number = track.reader.readUint24();
 									track.reader.skipBytes(length - 3);
+									if (tempo <= 0) throw new Error("Invalid MIDI tempo.");
+									if (currentMidiTick == 0) microsecondsPerBeat = tempo;
+									else if (tempo != microsecondsPerBeat) tempoChanges = true;
 								} else if (message == MidiMetaEventMessage.timeSignature) {
-									const numerator: number = track.reader.readUint8();
-									let denominatorExponent: number = track.reader.readUint8();
-									/*const midiClocksPerMetronome: number =*/ track.reader.readUint8();
-									/*const thirtySecondNotesPer24MidiClocks: number =*/ track.reader.readUint8();
+									const nextNumerator: number = track.reader.readUint8();
+									const nextExponent: number = track.reader.readUint8();
+									const nextClocks: number = track.reader.readUint8();
+									track.reader.readUint8(); // Number of 32nd notes per 24 MIDI clocks.
 									track.reader.skipBytes(length - 4);
-										
-									// A beat is a quarter note. 
-									// A ratio of 4/4, or 1/1, corresponds to 4 beats per bar.
-									// Apply the numerator first.
-									beatsPerBar = numerator * 4;
-									// Then apply the denominator, dividing by two until either
-									// the denominator is satisfied or there's an odd number of
-									// beats. BeepBox doesn't support fractional beats in a bar.
-									while ((beatsPerBar & 1) == 0 && (denominatorExponent > 0 || beatsPerBar > Config.beatsPerBarMax) && beatsPerBar >= Config.beatsPerBarMin * 2) {
-										beatsPerBar = beatsPerBar >> 1;
-										denominatorExponent = denominatorExponent - 1;
+									if (currentMidiTick == 0) {
+										numerator = nextNumerator;
+										denominatorExponent = nextExponent;
+										clocksPerClick = nextClocks;
+									} else if (nextNumerator != numerator || nextExponent != denominatorExponent) {
+										meterChanges = true;
 									}
-									beatsPerBar = Math.max(Config.beatsPerBarMin, Math.min(Config.beatsPerBarMax, beatsPerBar));
 								} else if (message == MidiMetaEventMessage.keySignature) {
 									numSharps = track.reader.readInt8(); // Note: can be negative for flats.
 									isMinor = track.reader.readUint8() == 1; // 0: major, 1: minor
@@ -369,9 +376,24 @@ export class ImportPrompt implements Prompt {
 			
 		// Now the MIDI file is fully parsed. Next, constuct BeepBox channels out of the data.
 		const microsecondsPerMinute: number = 60 * 1000 * 1000;
-		const beatsPerMinute: number = Math.max(Config.tempoMin, Math.min(Config.tempoMax, Math.round(microsecondsPerMinute / microsecondsPerBeat)));
+		const requestedTempo: number = Math.round(microsecondsPerMinute / microsecondsPerBeat);
+		const beatsPerMinute: number = Math.max(Config.tempoMin, Math.min(Config.tempoMax, requestedTempo));
+		const denominator: number = Math.pow(2, denominatorExponent);
+		const requestedBeatsPerBar: number = 4 * numerator / denominator;
+		if (denominator > 32 || numerator < 1 || numerator > 64 || requestedBeatsPerBar < Config.beatsPerBarMin || requestedBeatsPerBar > Config.beatsPerBarMax) {
+			throw new Error("The opening time signature (" + numerator + "/" + denominator + ") is outside the supported native meter range.");
+		}
+		const compound: boolean = denominator == 8 && numerator >= 6 && numerator % 3 == 0;
+		const clickUnits: number = clocksPerClick * denominator / 96;
+		const groupSize: number = compound && clocksPerClick == 24 ? 3 :
+			Number.isInteger(clickUnits) && clickUnits > 1 && numerator % clickUnits == 0 ? clickUnits : numerator;
+		const meterProfile: MeterProfile = createMeterPreset({
+			id: "", label: "", mode: denominator >= 8 ? "compound" : "common", denominator: <NoteDenominator>denominator,
+			groups: Array(numerator / groupSize).fill(groupSize),
+		});
+		const partsPerBar: number = meterDurationParts(meterProfile);
+		const beatsPerBar: number = partsPerBar / Config.partsPerBeat;
 		const midiTicksPerPart: number = midiTicksPerBeat / Config.partsPerBeat;
-		const partsPerBar: number = Config.partsPerBeat * beatsPerBar;
 		const songTotalBars: number = Math.ceil(currentMidiTick / midiTicksPerPart / partsPerBar);
 			
 		function quantizeMidiTickToPart(midiTick: number): number {
@@ -854,6 +876,7 @@ export class ImportPrompt implements Prompt {
 				const song: Song = doc.song;
 				song.tempo = beatsPerMinute;
 				song.beatsPerBar = beatsPerBar;
+				song.meterProfile = meterProfile;
 				song.key = key;
 				song.scale = 11;
 				song.rhythm = 1;
@@ -871,6 +894,13 @@ export class ImportPrompt implements Prompt {
 				doc.notifier.changed();
 			}
 		}
+		const timingChanges: string[] = [];
+		if (meterChanges) timingChanges.push("meter changes");
+		if (tempoChanges) timingChanges.push("tempo changes");
+		if (timingChanges.length > 0) {
+			window.alert("MIDI import uses the opening time signature and tempo throughout. Later " + timingChanges.join(" and ") + " will be ignored.");
+		}
+		if (requestedTempo != beatsPerMinute) window.alert("The MIDI tempo was limited to " + beatsPerMinute + " BPM.");
 		this._doc.goBackToStart();
 		for (const channel of this._doc.song.channels) channel.muted = false;
 		this._doc.prompt = null;

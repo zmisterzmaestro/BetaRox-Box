@@ -293,7 +293,9 @@ export class TipPrompt implements Prompt {
 			case "effects": {
 				message = div(
 					h2("Effects"),
-					p("This sequencer has many different kinds of special effects you can add to instruments. You can turn on multiple effects at once, and they can be configured individually. Try them all out!"),
+					p("Choose an item in the Effects menu to toggle it. Checkmarks show what is on."),
+					p("Note behavior shapes how notes start, connect and change pitch. Synthesis includes the Note Filter. The post-effects chain is Distortion → Bitcrusher → EQ → Pan → Chorus → Echo → Reverb → Mix."),
+					p("Envelopes and modulation channels change parameter values over time."),
 				);
 			} break;
 			case "drumsetEnvelope": {
