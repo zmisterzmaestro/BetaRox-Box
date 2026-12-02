@@ -144,3 +144,28 @@ test("next-bar modulation still skips early in 7/8", () => {
     assert.equal(synth.bar, 1);
     assert.equal(synth.getTicksIntoBar(), 0);
 });
+
+
+test("duration estimates distinguish full song, saved loop, and temporary bar range without mutation", () => {
+    for (const [denominators, secondsPerBar] of [
+        [Array(4).fill(4), 2],
+        [Array(6).fill(8), 1.5],
+        [Array(12).fill(8), 3],
+        [[4,4,4,4,32], 2.0625],
+    ]) {
+        const song = loadSong(denominators);
+        song.barCount = 8;
+        song.loopStart = 2;
+        song.loopLength = 3;
+        const synth = new Synth(song);
+        synth.samplesPerSecond = 48000;
+        const original = song.toBase64String();
+        assert.equal(synth.getTotalSamples(true, true, 0), secondsPerBar * 8 * 48000);
+        assert.equal(synth.getTotalSamples(false, false, 0), secondsPerBar * 3 * 48000);
+        assert.equal(synth.getTotalSamples(false, false, 0, {start: 1, end: 3}), secondsPerBar * 2 * 48000);
+        assert.equal(synth.getTotalSamples(false, false, 0, {start: 3, end: 3}), -1);
+        assert.equal(song.toBase64String(), original);
+        song.tempo = 60;
+        assert.equal(synth.getTotalSamples(true, true, 0), secondsPerBar * 16 * 48000);
+    }
+});

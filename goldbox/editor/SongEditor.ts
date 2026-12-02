@@ -990,6 +990,40 @@ export class SongEditor {
         div({ style: "margin-top:5px; display:flex; justify-content:center;" }, [this._customWavePresetDrop, this._customWaveZoom]),
     ]);
 
+    private readonly _songDurationReadout: HTMLSpanElement = span({id: "songDurationReadout"}, "Song: —");
+    private readonly _loopDurationReadout: HTMLSpanElement = span({id: "loopDurationReadout"}, "Loop: —");
+    private readonly _durationReadout: HTMLDivElement = div({
+        id: "durationReadout",
+        style: "display:flex; justify-content:center; align-items:center; flex-wrap:wrap; column-gap:8px; row-gap:2px; font-size:11px; line-height:1.35; font-variant-numeric:tabular-nums; margin:2px 0; color:" + ColorConfig.secondaryText,
+        title: "Estimated musical duration: one traversal of the song (including intro and outro), and one traversal of the current loop. Excludes repeated playback, count-in and effects tails. Tempo and next-bar automation may make the estimate approximate.",
+    }, this._songDurationReadout, this._loopDurationReadout);
+
+    private _updateDurationReadout(): void {
+        const synth = this._doc.synth;
+        const format = (samples: number): string => {
+            const seconds = samples / synth.samplesPerSecond;
+            if (!Number.isFinite(seconds) || seconds < 0) return "—";
+            const tenths = Math.round(seconds * 10);
+            if (tenths < 600) return "0:" + String(Math.floor(tenths / 10)).padStart(2, "0") + "." + String(tenths % 10);
+            const whole = Math.round(seconds);
+            return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+        };
+        let song = "—", loop = "—";
+        const temporary = synth.hasTemporaryLoop;
+        try {
+            song = format(synth.getTotalSamples(true, true, 0));
+            loop = format(temporary
+                ? synth.getTotalSamples(false, false, 0, {start: synth.temporaryLoopStart, end: synth.temporaryLoopEnd + 1})
+                : synth.getTotalSamples(false, false, 0));
+        } catch {
+            // A duration estimate must never prevent editing a song.
+        }
+        const songText = "Song: " + song;
+        const loopText = (temporary ? "Temp loop: " : "Loop: ") + loop;
+        if (this._songDurationReadout.textContent !== songText) this._songDurationReadout.textContent = songText;
+        if (this._loopDurationReadout.textContent !== loopText) this._loopDurationReadout.textContent = loopText;
+    }
+
     private readonly _songTitleInputBox: InputBox = new InputBox(input({ style: "font-weight:bold; border:none; width: 100%; background-color:${ColorConfig.editorBackground}; color:${ColorConfig.primaryText}; text-align:center", maxlength: "30", type: "text", value: EditorConfig.versionDisplayName }), this._doc, (oldValue: string, newValue: string) => new ChangeSongTitle(this._doc, oldValue, newValue));
 
 
@@ -1186,6 +1220,7 @@ export class SongEditor {
         this._modulatorGroup);
     public readonly _settingsArea: HTMLDivElement = div({ class: "settings-area noSelection" },
         div({ class: "version-area" },
+            this._durationReadout,
             div({ style: `text-align: center; margin: 3px 0; color: ${ColorConfig.secondaryText};` },
                 this._songTitleInputBox.input,
             ),
@@ -2011,6 +2046,7 @@ export class SongEditor {
         this._tempoSlider.updateValue(Math.max(0, Math.round(this._doc.song.tempo)));
         this._tempoStepper.value = Math.round(this._doc.song.tempo).toString();
         this._songTitleInputBox.updateValue(this._doc.song.title);
+        this._updateDurationReadout();
 
         this._eqFilterTypeRow.style.setProperty("--text-color-lit", colors.primaryNote);
         this._eqFilterTypeRow.style.setProperty("--text-color-dim", colors.secondaryNote);

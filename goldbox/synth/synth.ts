@@ -7712,13 +7712,16 @@ export class Synth {
     }
 
     // Returns the total samples in the song
-    public getTotalSamples(enableIntro: boolean, enableOutro: boolean, loop: number): number {
+    public getTotalSamples(enableIntro: boolean, enableOutro: boolean, loop: number, barRange?: { start: number; end: number }): number {
         if (this.song == null)
             return -1;
 
         // Compute the window to be checked (start bar to end bar)
-        let startBar: number = enableIntro ? 0 : this.song.loopStart;
-        let endBar: number = enableOutro ? this.song.barCount : (this.song.loopStart + this.song.loopLength);
+        // An explicit half-open bar range estimates one traversal without changing the saved loop.
+        let startBar: number = barRange ? barRange.start : enableIntro ? 0 : this.song.loopStart;
+        let endBar: number = barRange ? barRange.end : enableOutro ? this.song.barCount : (this.song.loopStart + this.song.loopLength);
+        if (barRange && (!Number.isInteger(startBar) || !Number.isInteger(endBar) || startBar < 0 || endBar > this.song.barCount || endBar <= startBar)) return -1;
+        if (barRange) loop = 0;
         let hasTempoMods: boolean = false;
         let hasNextBarMods: boolean = false;
         let prevTempo: number = this.song.tempo;
@@ -7899,7 +7902,7 @@ export class Synth {
         else {
             // No tempo or next bar mods... phew! Just calculate normally.
             return Math.ceil(this.getSamplesPerTickSpecificBPM(prevTempo) * Config.ticksPerPart * Config.partsPerBeat
-                * this.song.beatsPerBar * this.getTotalBars(enableIntro, enableOutro, loop));
+                * this.song.beatsPerBar * (barRange ? endBar - startBar : this.getTotalBars(enableIntro, enableOutro, loop)));
         }
     }
 
