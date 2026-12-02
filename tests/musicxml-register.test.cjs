@@ -38,13 +38,13 @@ function exportOneNote(pitch, octaveOffset = 0, layered = false) {
 test("MusicXML exports the instrument's sounding octave and warns below range", () => {
     const score = exportOneNote(12, 1);
     assert.match(score.xml, /<step>C<\/step><octave>2<\/octave>/);
-    assert.match(score.rangeWarnings.join("\n"), /flute 1:.*below C4/);
+    assert.match(score.rangeWarnings.join("\n"), /flute 1:.*below B3/);
 });
 
 test("MusicXML warns above a preset range after applying the octave offset", () => {
     const score = exportOneNote(72, 3);
     assert.match(score.xml, /<step>C<\/step><octave>9<\/octave>/);
-    assert.match(score.rangeWarnings.join("\n"), /flute 1:.*above C7/);
+    assert.match(score.rangeWarnings.join("\n"), /flute 1:.*above D7/);
 });
 
 test("MusicXML discloses when layered instruments share one exported part", () => {
