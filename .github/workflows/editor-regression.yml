@@ -32,5 +32,4 @@ jobs:
       - name: Editor browser regression suite
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 --directory _site &
-          npx playwright test '.*\.spec\.cjs
- --reporter=line --workers=1
+          npx playwright test tests/*.spec.cjs --reporter=line --workers=1
