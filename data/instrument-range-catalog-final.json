@@ -1,0 +1,2395 @@
+{
+  "schema_version": 1,
+  "status": "final-review-candidate-not-deployed",
+  "source_snapshot": {
+    "acousticRanges_blob": "3df372b6d2cc9c82c81cbe772029a44c85603dba",
+    "editorConfig_blob": "5779329d0cb8cc218a43a9bbe336c6d1dbdbcaa8"
+  },
+  "policy": {
+    "coordinates": "nominal sounding MIDI, C4=60, inclusive",
+    "advisory_only": true,
+    "null_reference": "intentionally unshaded; not a claim about engine or useful register",
+    "family_ranges": "generous credible spans, not necessarily chromatically playable on one instrument",
+    "evidence_status": "carried-forward-review means not independently re-researched in batch 4; qualified-endpoint and educational-reference are policy choices or incompletely corroborated boundaries; prior evidence qualifications retained; final consistency review is not independent verification of every endpoint.",
+    "14_tet": "Approximate nominal 12-TET equivalence: 69+(absoluteNativePitch-80)*12/14; no temperament-specific ranges needed.",
+    "register": "Use key-relative row + viewport octave offset + key base pitch + instrument octave offset times pitches per octave. Nominal register only; do not chase pitch modulation or harmonic partials."
+  },
+  "presets": [
+    {
+      "name": "square wave",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "triangle wave",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "square lead",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "sawtooth lead 1",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "sawtooth lead 2",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "chip noise",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "FM twang",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "FM bass",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "FM flute",
+      "category": "Retro Presets",
+      "existing_midi": [
+        60,
+        96
+      ],
+      "reference_midi": [
+        59,
+        98
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C flute with B foot, upper D7."
+    },
+    {
+      "name": "FM organ",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        24,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S19: Hammond manual compass and suboctave registration evidence; chosen educational span, not universal keyboard or spectral bounds."
+    },
+    {
+      "name": "FM sine",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "NES Pulse",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "Gameboy Pulse",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "VRC6 Sawtooth",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "Atari Square",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "Atari Bass",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "Sunsoft Bass",
+      "category": "Retro Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "grand piano 1",
+      "category": "Keyboard Presets",
+      "existing_midi": [
+        21,
+        108
+      ],
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard 88-key piano."
+    },
+    {
+      "name": "bright piano",
+      "category": "Keyboard Presets",
+      "existing_midi": [
+        21,
+        108
+      ],
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard 88-key piano."
+    },
+    {
+      "name": "honky-tonk piano",
+      "category": "Keyboard Presets",
+      "existing_midi": [
+        21,
+        108
+      ],
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard 88-key piano."
+    },
+    {
+      "name": "harpsichord",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        29,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: documented compass; model variation possible."
+    },
+    {
+      "name": "dulcimer",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        33,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S9: D650/D670 manufacturer compass; hammered dulcimer family reference."
+    },
+    {
+      "name": "electric grand",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S14: Yamaha CP-80 88-key grand-piano compass; inferred standard endpoints."
+    },
+    {
+      "name": "electric piano 1",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S15: 88-key Rhodes documented; family-inclusive span."
+    },
+    {
+      "name": "grand piano 2",
+      "category": "Keyboard Presets",
+      "existing_midi": [
+        21,
+        108
+      ],
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard 88-key piano."
+    },
+    {
+      "name": "electric piano 2",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S15: 88-key Rhodes documented; family-inclusive span."
+    },
+    {
+      "name": "clavinet",
+      "category": "Keyboard Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        29,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S16: published acoustical research directly states endpoints."
+    },
+    {
+      "name": "celesta",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: written C3–C7, octave higher; earlier F8 not yet corroborated."
+    },
+    {
+      "name": "glockenspiel",
+      "category": "Idiophone Presets",
+      "existing_midi": [
+        79,
+        108
+      ],
+      "reference_midi": [
+        79,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: written G3–C6, two octaves higher."
+    },
+    {
+      "name": "vibraphone",
+      "category": "Idiophone Presets",
+      "existing_midi": [
+        53,
+        89
+      ],
+      "reference_midi": [
+        53,
+        89
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: conventional three-octave compass."
+    },
+    {
+      "name": "marimba",
+      "category": "Idiophone Presets",
+      "existing_midi": [
+        45,
+        96
+      ],
+      "reference_midi": [
+        36,
+        96
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: extended five-octave compass; synthetic marimba inherits reference by design."
+    },
+    {
+      "name": "kalimba",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        52,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S13: manufacturer 34-key model lists both endpoints; span does not imply contiguous chromatic access."
+    },
+    {
+      "name": "xylophone",
+      "category": "Idiophone Presets",
+      "existing_midi": [
+        65,
+        96
+      ],
+      "reference_midi": [
+        65,
+        108
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: written F3–C7, octave higher; S6 model specifications corroborate broad compass. Final review: VSL xylophone reference explicitly identifies F4–C8 for 3.5-octave models; Yamaha corroborates. See S35."
+    },
+    {
+      "name": "bell synth",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "rain drop",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "crystal",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "tinkle bell",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "agogo",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "music box 1",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Tuned comb varies by mechanism; no established generic compass."
+    },
+    {
+      "name": "music box 2",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Tuned comb varies by mechanism; no established generic compass."
+    },
+    {
+      "name": "tubular bell",
+      "category": "Idiophone Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        77
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard chimes C4–F5; earlier F3–F6 extension still requires model evidence. Temporary conservative reference."
+    },
+    {
+      "name": "nylon guitar",
+      "category": "Guitar Presets",
+      "existing_midi": [
+        40,
+        83
+      ],
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "muted guitar",
+      "category": "Guitar Presets",
+      "existing_midi": [
+        40,
+        83
+      ],
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "steel guitar",
+      "category": "Guitar Presets",
+      "existing_midi": [
+        40,
+        83
+      ],
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "jazz guitar",
+      "category": "Guitar Presets",
+      "existing_midi": [
+        40,
+        83
+      ],
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "clean guitar",
+      "category": "Guitar Presets",
+      "existing_midi": [
+        40,
+        83
+      ],
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "acoustic bass",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "derived-model",
+      "review_note": "S20: five-string acoustic bass with low B and 24 frets; standard B0–G2 tuning implies G4 upper endpoint. Also compatible with the broad acoustic-bass identity; not a claim of equal acoustic output throughout."
+    },
+    {
+      "name": "fingered bass",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S7: five-string 24-fret electric bass; standard low B0 and top G2 + 24 semitones = G4; tuning assumption stated."
+    },
+    {
+      "name": "fretless bass",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S7: five-string 24-fret electric bass; standard low B0 and top G2 + 24 semitones = G4; tuning assumption stated."
+    },
+    {
+      "name": "slap bass 1",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S7: five-string 24-fret electric bass; standard low B0 and top G2 + 24 semitones = G4; tuning assumption stated."
+    },
+    {
+      "name": "picked bass",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S7: five-string 24-fret electric bass; standard low B0 and top G2 + 24 semitones = G4; tuning assumption stated."
+    },
+    {
+      "name": "slap bass 2",
+      "category": "Picked Bass Presets",
+      "existing_midi": [
+        28,
+        67
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S7: five-string 24-fret electric bass; standard low B0 and top G2 + 24 semitones = G4; tuning assumption stated."
+    },
+    {
+      "name": "bass synth 1",
+      "category": "Picked Bass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "bass synth 2",
+      "category": "Picked Bass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "bass & lead",
+      "category": "Picked Bass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "dubstep yoi yoi",
+      "category": "Picked Bass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "pizzicato strings",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        23,
+        100
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "Derived ensemble union of the reviewed contrabass and violin references (B0–E7); pizzicato effectiveness varies with register; no claim that one instrument covers the span."
+    },
+    {
+      "name": "harp",
+      "category": "Picked String Presets",
+      "existing_midi": [
+        23,
+        103
+      ],
+      "reference_midi": [
+        23,
+        104
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: pedal harp Cb1–Ab7 (enharmonic B0 at lower end)."
+    },
+    {
+      "name": "sitar",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        84
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S21: measured museum instrument C2–E5, variable Sa; C6 is a generous proposed upper reference, not established as a normal fretted endpoint. Bends and string tuning affect compass."
+    },
+    {
+      "name": "banjo",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S18: bass banjo C2 secondary tuning reference; tenor A4 plus 19 frets = E6. Lower endpoint needs stronger corroboration."
+    },
+    {
+      "name": "ukulele",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        28,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S17: bass ukulele E1 documented; upper E6 remains provisional educational boundary."
+    },
+    {
+      "name": "shamisen",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        48,
+        84
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S22: common C3–F3–C4 tuning; other reference pitches documented. C6 is an inclusive proposed ceiling, not a verified universal upper limit."
+    },
+    {
+      "name": "koto",
+      "category": "Picked String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        86
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S23: 13- and 17-string models; virtual model compasses C#3–D6 and C2–C5 support the proposed union indirectly. Actual movable bridges and tunings vary."
+    },
+    {
+      "name": "overdrive guitar",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "distortion guitar",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        40,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: standard sounding E2–E5; S8: 24-fret electric guitar supports E6 under standard tuning; family-wide upper extension, nylon models typically shorter."
+    },
+    {
+      "name": "charango synth",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        64,
+        90
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-model",
+      "review_note": "S33: museum instrument common tuning E4–E5 among open courses and 14 frets; E5 + 14 semitones = F#6 assuming ordinary semitone fret spacing. Reference for charango-inspired preset, not measured synth output."
+    },
+    {
+      "name": "guitar harmonics",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Natural and artificial harmonics have differing sounding compass; ordinary guitar range may mislead."
+    },
+    {
+      "name": "FM overdrive",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "FM distortion",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "PWM overdrive",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "PWM distortion",
+      "category": "Distortion Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "drawbar organ 1",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        24,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S19: Hammond manual compass and suboctave registration evidence; chosen educational span, not universal keyboard or spectral bounds."
+    },
+    {
+      "name": "drawbar organ 2",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        24,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S19: Hammond manual compass and suboctave registration evidence; chosen educational span, not universal keyboard or spectral bounds."
+    },
+    {
+      "name": "reed organ",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        29,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: harmonium F1–F6, used as representative reed-organ reference; not exhaustive."
+    },
+    {
+      "name": "bandoneon",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        95
+      ],
+      "decision": "Add",
+      "evidence_status": "documented-model",
+      "review_note": "S24: documented C2–B6 full compass; opening and closing bellows have different available chromatic ranges."
+    },
+    {
+      "name": "bagpipe",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        38,
+        86
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-family",
+      "review_note": "S25: concert-D uilleann chanter D4–D6, with drones D2–D4. This reference includes drone register; not a continuous playable chanter compass. Other bagpipe traditions vary."
+    },
+    {
+      "name": "percussive organ",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        24,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S19: Hammond manual compass and suboctave registration evidence; chosen educational span, not universal keyboard or spectral bounds."
+    },
+    {
+      "name": "rock organ",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        24,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S19: Hammond manual compass and suboctave registration evidence; chosen educational span, not universal keyboard or spectral bounds."
+    },
+    {
+      "name": "pipe organ",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        12,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: manuals C2–C7, pedal compass C2–G4; registration can extend sounding pitches. Educational span, not full organ spectrum."
+    },
+    {
+      "name": "accordion",
+      "category": "Bellows Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S26: documented bass reed register C2, typical treble F3–A6, extended keyboards and octave registrations. C7 is a reasonable educational ceiling, not a measured universal bound."
+    },
+    {
+      "name": "violin 1",
+      "category": "String Presets",
+      "existing_midi": [
+        55,
+        96
+      ],
+      "reference_midi": [
+        55,
+        100
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: G3–A7; proposed E7 ceiling is inclusive practical choice, not absolute limit."
+    },
+    {
+      "name": "viola",
+      "category": "String Presets",
+      "existing_midi": [
+        48,
+        84
+      ],
+      "reference_midi": [
+        48,
+        93
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C3–E6; S3: C3–A6 reported; broader soloistic educational choice."
+    },
+    {
+      "name": "cello",
+      "category": "String Presets",
+      "existing_midi": [
+        36,
+        76
+      ],
+      "reference_midi": [
+        36,
+        88
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C2–C6; S4: sampled solo cello compass C2–F6 corroborates upper register plausibility, not physical limit."
+    },
+    {
+      "name": "contrabass",
+      "category": "String Presets",
+      "existing_midi": [
+        28,
+        60
+      ],
+      "reference_midi": [
+        23,
+        67
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: extension down to C1; S5: B0–G4 sampled compass; broad educational choice for extended models."
+    },
+    {
+      "name": "fiddle",
+      "category": "String Presets",
+      "existing_midi": [
+        55,
+        96
+      ],
+      "reference_midi": [
+        55,
+        100
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: G3–A7; proposed E7 ceiling is inclusive practical choice, not absolute limit."
+    },
+    {
+      "name": "tremolo strings",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        23,
+        100
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Educational ensemble union: updated contrabass through violin; no single performer covers this span."
+    },
+    {
+      "name": "strings",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        23,
+        100
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Educational ensemble union: updated contrabass through violin; no single performer covers this span."
+    },
+    {
+      "name": "slow strings",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        23,
+        100
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Educational ensemble union: updated contrabass through violin; no single performer covers this span."
+    },
+    {
+      "name": "strings synth 2",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "orchestra hit 1",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "violin 2",
+      "category": "String Presets",
+      "existing_midi": [
+        55,
+        96
+      ],
+      "reference_midi": [
+        55,
+        100
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: G3–A7; proposed E7 ceiling is inclusive practical choice, not absolute limit."
+    },
+    {
+      "name": "orchestra hit 2",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "strings synth 1",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "supersaw string 2",
+      "category": "String Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "choir soprano",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional soprano working span is narrower; C4–F6 is intentionally generous, with F6 a high soloistic extension rather than normal choral tessitura."
+    },
+    {
+      "name": "choir tenor",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        45,
+        74
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional tenor working span is narrower; A2–D5 is a selected inclusive reference, not a routine choral tessitura."
+    },
+    {
+      "name": "choir bass",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        67
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional bass working span is narrower; C2–G4 is a selected inclusive reference, not a routine choral tessitura."
+    },
+    {
+      "name": "solo soprano",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional soprano working span is narrower; C4–F6 is intentionally generous, with F6 a high soloistic extension rather than normal choral tessitura."
+    },
+    {
+      "name": "solo tenor",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        45,
+        74
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional tenor working span is narrower; A2–D5 is a selected inclusive reference, not a routine choral tessitura."
+    },
+    {
+      "name": "solo bass",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        67
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: conventional bass working span is narrower; C2–G4 is a selected inclusive reference, not a routine choral tessitura."
+    },
+    {
+      "name": "voice ooh",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: union of the proposed bass through soprano references; unspecified voice identity, not a single singer compass."
+    },
+    {
+      "name": "voice synth",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "vox synth lead",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "tiny robot",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "yowie",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "mouse",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "gumdrop",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "echo drop",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "dark choir",
+      "category": "Vocal Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        89
+      ],
+      "decision": "Add",
+      "evidence_status": "educational-reference",
+      "review_note": "S27: union of the proposed bass through soprano references; unspecified voice identity, not a single singer compass."
+    },
+    {
+      "name": "trumpet",
+      "category": "Brass Presets",
+      "existing_midi": [
+        52,
+        82
+      ],
+      "reference_midi": [
+        52,
+        84
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: Bb trumpet written F#3–D6 minus two semitones; muted upper register is context-dependent."
+    },
+    {
+      "name": "trombone",
+      "category": "Brass Presets",
+      "existing_midi": [
+        40,
+        70
+      ],
+      "reference_midi": [
+        40,
+        77
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: straight tenor E2–F5; pedal/trigger notes not included in this draft."
+    },
+    {
+      "name": "tuba",
+      "category": "Brass Presets",
+      "existing_midi": [
+        28,
+        65
+      ],
+      "reference_midi": [
+        26,
+        65
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: D1–F4; earlier G4 endpoint remains uncorroborated."
+    },
+    {
+      "name": "muted trumpet",
+      "category": "Brass Presets",
+      "existing_midi": [
+        52,
+        82
+      ],
+      "reference_midi": [
+        52,
+        84
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: Bb trumpet written F#3–D6 minus two semitones; muted upper register is context-dependent."
+    },
+    {
+      "name": "french horn",
+      "category": "Brass Presets",
+      "existing_midi": [
+        35,
+        77
+      ],
+      "reference_midi": [
+        35,
+        77
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: F horn written F#2–C6 minus seven semitones."
+    },
+    {
+      "name": "brass section",
+      "category": "Brass Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        26,
+        84
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Educational ensemble union: updated tuba through trumpet; no single instrument covers this span."
+    },
+    {
+      "name": "brass synth 1",
+      "category": "Brass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "brass synth 2",
+      "category": "Brass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "pulse brass",
+      "category": "Brass Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "soprano sax",
+      "category": "Reed Presets",
+      "existing_midi": [
+        56,
+        88
+      ],
+      "reference_midi": [
+        56,
+        88
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S2: written Bb3–F#6; subtract 2, 9, 14 respectively; no altissimo."
+    },
+    {
+      "name": "alto sax",
+      "category": "Reed Presets",
+      "existing_midi": [
+        49,
+        81
+      ],
+      "reference_midi": [
+        49,
+        81
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S2: written Bb3–F#6; subtract 2, 9, 14 respectively; no altissimo."
+    },
+    {
+      "name": "tenor sax",
+      "category": "Reed Presets",
+      "existing_midi": [
+        44,
+        76
+      ],
+      "reference_midi": [
+        44,
+        76
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S2: written Bb3–F#6; subtract 2, 9, 14 respectively; no altissimo."
+    },
+    {
+      "name": "baritone sax",
+      "category": "Reed Presets",
+      "existing_midi": [
+        37,
+        69
+      ],
+      "reference_midi": [
+        36,
+        69
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1/S2: modern low A, minus 21 semitones; top F#6."
+    },
+    {
+      "name": "sax synth",
+      "category": "Reed Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        88
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Educational union of the four named sax references; not a measured preset compass."
+    },
+    {
+      "name": "shehnai",
+      "category": "Reed Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        91
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S28: approximately two-octave compass documented; absolute endpoints depend on instrument tuning. C4–G6 is a provisional family-inclusive educational span."
+    },
+    {
+      "name": "oboe",
+      "category": "Reed Presets",
+      "existing_midi": [
+        58,
+        89
+      ],
+      "reference_midi": [
+        58,
+        93
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: direct sounding range."
+    },
+    {
+      "name": "english horn",
+      "category": "Reed Presets",
+      "existing_midi": [
+        52,
+        84
+      ],
+      "reference_midi": [
+        52,
+        84
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: written B3–G6 minus seven semitones."
+    },
+    {
+      "name": "bassoon",
+      "category": "Reed Presets",
+      "existing_midi": [
+        34,
+        75
+      ],
+      "reference_midi": [
+        34,
+        75
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: Bb1–Eb5; earlier proposed E5 not yet corroborated, retain pending evidence."
+    },
+    {
+      "name": "harmonica",
+      "category": "Reed Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        48,
+        98
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S10: 64 Chromonica manufacturer compass; not a claim of ordinary diatonic chromatic playability."
+    },
+    {
+      "name": "clarinet",
+      "category": "Reed Presets",
+      "existing_midi": [
+        50,
+        89
+      ],
+      "reference_midi": [
+        50,
+        94
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: Bb clarinet written E3–C7 minus two semitones; soprano clarinet reference, not bass clarinet."
+    },
+    {
+      "name": "flute 1",
+      "category": "Flute Presets",
+      "existing_midi": [
+        60,
+        96
+      ],
+      "reference_midi": [
+        59,
+        98
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C flute with B foot, upper D7."
+    },
+    {
+      "name": "piccolo",
+      "category": "Flute Presets",
+      "existing_midi": [
+        74,
+        108
+      ],
+      "reference_midi": [
+        74,
+        108
+      ],
+      "decision": "Retain",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C piccolo written D4–C7, sounding octave higher."
+    },
+    {
+      "name": "shakuhachi",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        53,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S29: long F3 models documented; short G models and approximately 2.5-octave traditional compass support wide family reference. G7 remains an inclusive proposed high endpoint rather than independently established routine compass."
+    },
+    {
+      "name": "blown bottle",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "recorder",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        41,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S11: contrabass F2, sopranino F5; upper G7 is educational extension of two octaves plus whole tone, not verified for every model."
+    },
+    {
+      "name": "whistle",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-family",
+      "review_note": "S30: low C and high G whistle models and two-octave conventional compass. C4–G7 is a useful union, not a universal whistle range; lower specialist whistles also exist."
+    },
+    {
+      "name": "ocarina",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        55,
+        101
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S12: documented bass G and soprano C model endpoints; combined family span."
+    },
+    {
+      "name": "flute 2",
+      "category": "Flute Presets",
+      "existing_midi": [
+        60,
+        96
+      ],
+      "reference_midi": [
+        59,
+        98
+      ],
+      "decision": "Revise",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C flute with B foot, upper D7."
+    },
+    {
+      "name": "pan flute",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        48,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S31: maker lists grand baritone B3–G7; multiple lower-register models exist. C3 lower boundary remains provisional; G7 directly supported."
+    },
+    {
+      "name": "calliope",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        48,
+        79
+      ],
+      "decision": "Add",
+      "evidence_status": "documented-model",
+      "review_note": "S34: documented 32-note standard steam compass C3–G5; prior G6 lacks clear octave corroboration. This is a supported reference, not an assertion that broader models cannot exist."
+    },
+    {
+      "name": "chiffer",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "breath noise",
+      "category": "Flute Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "new age pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "warm pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "space voice pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "bowed glass pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "metallic pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "atmosphere",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "goblins",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "sci-fi",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "flutter pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "feedback pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "polysynth pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "sweep pad",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "brightness",
+      "category": "Pad Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "standard drumset",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "steel pan",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        31,
+        91
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-family",
+      "review_note": "S32: G1 extended bass and maker C4–G6 tenor; selected family union. Some specialist models reach beyond this range."
+    },
+    {
+      "name": "steel pan synth",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        31,
+        91
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-family",
+      "review_note": "S32: G1 extended bass and maker C4–G6 tenor; selected family union. Some specialist models reach beyond this range."
+    },
+    {
+      "name": "synth kick",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "timpani",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        38,
+        60
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: five listed drum sizes together D2–C4. Educational envelope, not simultaneous pitches on one drum."
+    },
+    {
+      "name": "dark strike",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "woodblock",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "taiko drum",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "melodic drum",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "drum synth",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "tom-tom",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "metal pipe",
+      "category": "Drum Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "guitar fret noise",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "sonar ping",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "fifth saw lead",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "fifth swell",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "soundtrack",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "scoot",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "reverse cymbal",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "seashore",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "helicopter",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "applause",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "gunshot",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "breathing",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "bird tweet",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "theremin",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "Five-octave Etherwave reference; electronic instrument with identifiable compass."
+    },
+    {
+      "name": "telephone ring",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "buzz saw",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "mosquito",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "klaxon synth",
+      "category": "Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "BetaRox low kick",
+      "category": "BetaRox Drums",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "BetaRox crisp kit",
+      "category": "BetaRox Drums",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "808-ish",
+      "category": "BetaRox Drums",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "distorted pulse vocal",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "dubstep bwah",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "FM cool bass",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "talking bass",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "mrow",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "synth marimba",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        36,
+        96
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: extended five-octave compass; synthetic marimba inherits reference by design."
+    },
+    {
+      "name": "vocal why",
+      "category": "UltraBox Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "radio fm",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "faint sorrow",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "bright sorrow fm",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "wet sorrow fm",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "anguished radio fm pad",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "juicy kick",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "saturnic",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "starlight",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "walrus wuh",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "glassy harmonics",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "plucked",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Synthetic or gestural identity does not establish a conventional instrumental compass."
+    },
+    {
+      "name": "spectrum wind",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "air hiss",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "hi-hat",
+      "category": "Slarmoo's Box Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Noise/percussion row, no melodic compass"
+    },
+    {
+      "name": "discovery square",
+      "category": "Slarmoo's Box Chip Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "rusty flute",
+      "category": "Slarmoo's Box Instrumental Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        59,
+        98
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1: C flute with B foot, upper D7."
+    },
+    {
+      "name": "bitcrushed piano",
+      "category": "Slarmoo's Box Instrumental Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        21,
+        108
+      ],
+      "decision": "Add",
+      "evidence_status": "carried-forward-review",
+      "review_note": "S1/S14: inherit piano compass by policy; processed timbre does not erase identity."
+    },
+    {
+      "name": "pan flute 2",
+      "category": "Slarmoo's Box Instrumental Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        48,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "qualified-endpoint",
+      "review_note": "S31: maker lists grand baritone B3–G7; multiple lower-register models exist. C3 lower boundary remains provisional; G7 directly supported."
+    },
+    {
+      "name": "bitcrushed artifacts",
+      "category": "Slarmoo's Box Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "whistle 2",
+      "category": "Slarmoo's Box Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": [
+        60,
+        103
+      ],
+      "decision": "Add",
+      "evidence_status": "derived-family",
+      "review_note": "S30: low C and high G whistle models and two-octave conventional compass. C4–G7 is a useful union, not a universal whistle range; lower specialist whistles also exist."
+    },
+    {
+      "name": "stationary harmonics",
+      "category": "Slarmoo's Box Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    },
+    {
+      "name": "frog wuh",
+      "category": "Slarmoo's Box Novelty Presets",
+      "existing_midi": null,
+      "reference_midi": null,
+      "decision": "Unshaded",
+      "evidence_status": "not-applicable",
+      "review_note": "Abstract, effect, or gesture without clear instrumental compass"
+    }
+  ]
+}
