@@ -2,7 +2,29 @@
 (() => {
   const form=document.getElementById("assistant-form"), input=document.getElementById("assistant-prompt"), messages=document.getElementById("assistant-messages"), status=document.getElementById("assistant-status"), send=document.getElementById("assistant-send"), clear=document.getElementById("assistant-clear");
   if(!form)return;
-  let history=[], pending=false, generation=0;
+  let history=[], pending=false, generation=0, clientLoader=null;
+  function loadVerificationClient(){
+    if(window.BetaRoxAI)return Promise.resolve(window.BetaRoxAI);
+    if(clientLoader)return clientLoader;
+    clientLoader=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="/editor/player/ai-session.js?v=1";script.async=true;
+      const timer=setTimeout(()=>fail(),15000);
+      function fail(){clearTimeout(timer);script.remove();reject(Error("Human verification could not load. Refresh and try again."));}
+      script.onerror=fail;script.onload=()=>{clearTimeout(timer);if(window.BetaRoxAI)resolve(window.BetaRoxAI);else fail();};
+      document.head.appendChild(script);
+    }).catch(error=>{clientLoader=null;throw error;});
+    return clientLoader;
+  }
+  async function protectedFetch(path,init){
+    if(window.BetaRoxAI)return window.BetaRoxAI.fetch(path,init);
+    const response=await fetch(path,init);
+    if(response.status!==401)return response;
+    let data;try{data=await response.clone().json();}catch{return response;}
+    if(data.code!=="verification_required")return response;
+    const client=await loadVerificationClient();
+    return client.fetch(path,init);
+  }
   function show(role,text){
     const turn=document.createElement("p"), label=document.createElement("strong");
     label.textContent=role==="user"?"You: ":"Assistant: ";
@@ -17,13 +39,13 @@
   form.addEventListener("submit",async e=>{
     e.preventDefault();
     const prompt=input.value.trim();if(pending||prompt.length<3||prompt.length>500){if(!pending)status.textContent="Write a question of 3–500 characters.";return;}
-    const id=++generation;pending=true;send.disabled=true;status.textContent="Thinking…";show("user",prompt);input.value="";
+    const id=++generation;pending=true;send.disabled=true;status.textContent="Thinking…";
     try{
-      const response=await fetch("/api/features",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt,history})});
+      const response=await protectedFetch("/api/features",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt,history})});
       const data=await response.json();if(!response.ok)throw Error(data.error||"Request failed.");
       if(typeof data.reply!=="string")throw Error("No answer received.");
       if(id!==generation)return;
-      show("model",data.reply);history=[...history,{role:"user",text:prompt},{role:"model",text:data.reply}].slice(-8);status.textContent="";
+      show("user",prompt);show("model",data.reply);if(input.value.trim()===prompt)input.value="";history=[...history,{role:"user",text:prompt},{role:"model",text:data.reply}].slice(-8);status.textContent="";
     }catch(error){if(id===generation)status.textContent=error.message||"Unable to answer. Try again.";}
     finally{if(id===generation){pending=false;send.disabled=false;}}
   });
