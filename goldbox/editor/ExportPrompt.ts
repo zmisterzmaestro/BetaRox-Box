@@ -159,8 +159,23 @@ export class ExportPrompt implements Prompt {
         this._loopDropDown.addEventListener("input", this._updateLengthEstimate);
         this.container.addEventListener("keydown", this._whenKeyPressed);
 
-        this._fileName.value = _doc.song.title;
-        ExportPrompt._validateFileName(null, this._fileName);
+        // Brand the suggested filename for project, MIDI and notation exports.
+        // Keep manually entered names and other export formats unchanged.
+        const songTitle = _doc.song.title;
+        const brandedTitle = songTitle.trim() ? songTitle.trim() + " BetaRox" : "BetaRox";
+        const usesBrandedName = (format: string): boolean => format === "json" || format === "midi" || format.startsWith("musicxml-");
+        const updateDefaultFileName = (): void => {
+            const nextName = usesBrandedName(this._formatSelect.value) ? brandedTitle : songTitle;
+            this._fileName.value = nextName;
+            ExportPrompt._validateFileName(null, this._fileName);
+        };
+        updateDefaultFileName();
+        let lastSuggestedName = this._fileName.value;
+        this._formatSelect.addEventListener("change", () => {
+            if (this._fileName.value !== lastSuggestedName) return;
+            updateDefaultFileName();
+            lastSuggestedName = this._fileName.value;
+        });
 
         this._updateLengthEstimate();
     }
