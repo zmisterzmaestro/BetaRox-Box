@@ -2455,6 +2455,8 @@ export class Instrument {
                         for (let i: number = 0; i < Config.spectrumControlPoints; i++) {
                             this.drumsetSpectrumWaves[j].spectrum[i] = Math.max(0, Math.min(Config.spectrumMax, Math.round(Config.spectrumMax * (+drum["spectrum"][i]) / 100)));
                         }
+                        // Refresh the waveform cache after loading the preset spectrum.
+                        this.drumsetSpectrumWaves[j].markCustomWaveDirty();
                     }
                 }
             }
