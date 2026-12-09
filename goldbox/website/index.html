@@ -143,6 +143,14 @@
                 align-items: center;
             }
         }
+    
+        /* Make native scroll controls easier to see and grab. */
+        html { overflow-y: scroll; }
+        * { scrollbar-width: auto; scrollbar-color: #87aa91 #102016; }
+        *::-webkit-scrollbar { width: 18px; height: 18px; }
+        *::-webkit-scrollbar-track { background: #102016; }
+        *::-webkit-scrollbar-thumb { background: #87aa91; border: 3px solid #102016; border-radius: 8px; }
+        *::-webkit-scrollbar-corner { background: #102016; }
     </style>
 </head>
 
@@ -157,7 +165,7 @@
         <section id="user-assistant" style="margin:24px 0;padding:16px;border:1px solid #666;border-radius:8px">
             <h2 style="text-align:left;margin-top:0">BetaRox User Assistant</h2>
             <p>Ask how to use BetaRox, understand a control, or learn a music-making technique.</p>
-            <p style="font-size:.85em">Powered by Gemini. Your questions and recent chat are sent to Gemini; your song is not. Do not include personal information. Answers may be incorrect.</p>
+            <p style="font-size:.85em">Powered by AI. Your questions and recent chat are sent to the AI service; your song is not. Do not include personal information. Answers may be incorrect.</p>
             <div id="assistant-messages" role="log" aria-live="polite" style="max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere"></div>
             <form id="assistant-form">
                 <label for="assistant-prompt">Your question</label>
