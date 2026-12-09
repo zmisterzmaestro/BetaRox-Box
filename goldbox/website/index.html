@@ -151,6 +151,13 @@
         *::-webkit-scrollbar-track { background: #102016; }
         *::-webkit-scrollbar-thumb { background: #87aa91; border: 3px solid #102016; border-radius: 8px; }
         *::-webkit-scrollbar-corner { background: #102016; }
+        /* Give the document scrollbar a stronger visual weight than inner controls. */
+        html { scrollbar-gutter: stable; scrollbar-color: #c6e8cc #23372a; }
+        html::-webkit-scrollbar { width: 24px; }
+        html::-webkit-scrollbar-track { background: #23372a; }
+        html::-webkit-scrollbar-thumb { background: #c6e8cc; border: 2px solid #23372a; border-radius: 6px; }
+        html::-webkit-scrollbar-thumb:hover { background: #e0f7e4; }
+
     </style>
 </head>
 
