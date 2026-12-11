@@ -16,7 +16,7 @@ export class BarScrollBar {
 		private readonly _rightHighlight: SVGPathElement = SVG.path({fill: ColorConfig.hoverPreview, "pointer-events": "none"});
 	private _renderedPlayhead: number = -1;
 		
-		private readonly _svg: SVGSVGElement = SVG.svg({style: `background-color: ${ColorConfig.editorBackground}; touch-action: pan-y; position: absolute;`, width: this._editorWidth, height: this._editorHeight},
+		private readonly _svg: SVGSVGElement = SVG.svg({style: `background-color: ${ColorConfig.editorBackground}; touch-action: none; position: absolute;`, width: "100%", height: this._editorHeight, viewBox: `0 0 ${this._editorWidth} ${this._editorHeight}`, preserveAspectRatio: "none"},
 		this._notches,
 		this._handle,
 		this._handleHighlight,
@@ -25,17 +25,16 @@ export class BarScrollBar {
 		this._playhead,
 	);
 		
-		public readonly container: HTMLElement = HTML.div({class: "barScrollBar", style: "width: 512px; height: 20px; overflow: hidden; position: relative;"}, this._svg);
+		public readonly container: HTMLElement = HTML.div({class: "barScrollBar", title: "Arrangement scrollbar — drag or click to scroll bars", style: "height: 20px; flex-shrink: 0; overflow: hidden; position: relative; touch-action: none;"}, this._svg);
 		
 	private _mouseX: number = 0;
 	private _mouseDown: boolean = false;
 	private _mouseOver: boolean = false;
 	private _dragging: boolean = false;
 	private _dragStart: number;
-	private _notchSpace: number;
+	private _notchSpace: number = 0;
 	private _renderedNotchCount: number = -1;
 	private _renderedVisibleBars: number = -1;
-	private _renderedScrollBarPos: number = -1;
 	
 	constructor(private _doc: SongDocument, private _trackContainer: HTMLDivElement) {
 		const center: number = this._editorHeight * 0.5;
@@ -51,8 +50,8 @@ export class BarScrollBar {
 		this.container.addEventListener("mouseover", this._whenMouseOver);
 		this.container.addEventListener("mouseout", this._whenMouseOut);
 			
-		this.container.addEventListener("touchstart", this._whenTouchPressed);
-		this.container.addEventListener("touchmove", this._whenTouchMoved);
+		this.container.addEventListener("touchstart", this._whenTouchPressed, {passive: false});
+		this.container.addEventListener("touchmove", this._whenTouchMoved, {passive: false});
 		this.container.addEventListener("touchend", this._whenCursorReleased);
 		this.container.addEventListener("touchcancel", this._whenCursorReleased);
 			
@@ -70,8 +69,11 @@ export class BarScrollBar {
 	}
 		
 	private _onScroll = (event: Event): void => {
-		this._doc.barScrollPos = (this._trackContainer.scrollLeft / this._doc.getBarWidth());
-		//this._doc.notifier.changed();
+		this._doc.barScrollPos = this._trackContainer.scrollLeft / this._doc.getBarWidth();
+		this._doc.channelScrollPos = this._trackContainer.scrollTop / this._doc.getChannelHeight();
+		// Native scrolling (trackpad, touch, or scrollbar) must also move the thumb.
+		this._renderHandle();
+		this._updatePreview();
 	}
 		
 	private _whenMouseOver = (event: MouseEvent): void => {
@@ -90,7 +92,7 @@ export class BarScrollBar {
 		event.preventDefault();
 		this._mouseDown = true;
 		const boundingRect: ClientRect = this._svg.getBoundingClientRect();
-		this._mouseX = (event.clientX || event.pageX) - boundingRect.left;
+		this._mouseX = (event.clientX - boundingRect.left) * this._editorWidth / Math.max(1, boundingRect.width);
 		//this._mouseY = (event.clientY || event.pageY) - boundingRect.top;
 		this._updatePreview();
 		if (this._mouseX >= this._doc.barScrollPos * this._notchSpace && this._mouseX <= (this._doc.barScrollPos + this._doc.trackVisibleBars) * this._notchSpace) {
@@ -103,7 +105,7 @@ export class BarScrollBar {
 		event.preventDefault();
 		this._mouseDown = true;
 		const boundingRect: ClientRect = this._svg.getBoundingClientRect();
-		this._mouseX = event.touches[0].clientX - boundingRect.left;
+		this._mouseX = (event.touches[0].clientX - boundingRect.left) * this._editorWidth / Math.max(1, boundingRect.width);
 		//this._mouseY = event.touches[0].clientY - boundingRect.top;
 		this._updatePreview();
 		if (this._mouseX >= this._doc.barScrollPos * this._notchSpace && this._mouseX <= (this._doc.barScrollPos + this._doc.trackVisibleBars) * this._notchSpace) {
@@ -114,7 +116,7 @@ export class BarScrollBar {
 		
 	private _whenMouseMoved = (event: MouseEvent): void => {
 		const boundingRect: ClientRect = this._svg.getBoundingClientRect();
-		this._mouseX = (event.clientX || event.pageX) - boundingRect.left;
+		this._mouseX = (event.clientX - boundingRect.left) * this._editorWidth / Math.max(1, boundingRect.width);
 		//this._mouseY = (event.clientY || event.pageY) - boundingRect.top;
 		this._whenCursorMoved();
 	}
@@ -123,7 +125,7 @@ export class BarScrollBar {
 		if (!this._mouseDown) return;
 		event.preventDefault();
 		const boundingRect: ClientRect = this._svg.getBoundingClientRect();
-		this._mouseX = event.touches[0].clientX - boundingRect.left;
+		this._mouseX = (event.touches[0].clientX - boundingRect.left) * this._editorWidth / Math.max(1, boundingRect.width);
 		//this._mouseY = event.touches[0].clientY - boundingRect.top;
 		this._whenCursorMoved();
 	}
@@ -176,8 +178,8 @@ export class BarScrollBar {
 	}
 
 	private _whenCursorReleased = (event: Event): void => {
-		if (!this._dragging && this._mouseDown) {
-			if (this._mouseX < (this._doc.barScrollPos + 8) * this._notchSpace) {
+		if (event.type !== "touchcancel" && !this._dragging && this._mouseDown) {
+			if (this._mouseX < (this._doc.barScrollPos + this._doc.trackVisibleBars * 0.5) * this._notchSpace) {
 				if (this._doc.barScrollPos > 0) this._doc.barScrollPos--;
 				this._doc.notifier.changed();
 			} else {
@@ -206,11 +208,25 @@ export class BarScrollBar {
 			}
 		}
 			
-		this._leftHighlight.style.visibility = showleftHighlight ? "visible" : "hidden";
-		this._rightHighlight.style.visibility = showRightHighlight ? "visible" : "hidden";
+		this._leftHighlight.setAttribute("fill", showleftHighlight ? ColorConfig.hoverPreview : ColorConfig.tonic);
+		this._rightHighlight.setAttribute("fill", showRightHighlight ? ColorConfig.hoverPreview : ColorConfig.tonic);
+		this._leftHighlight.style.visibility = "visible";
+		this._rightHighlight.style.visibility = "visible";
 		this._handleHighlight.style.visibility = showHandleHighlight ? "visible" : "hidden";
 	}
 		
+	// Keep the overview proportional even when only part of a bar is visible.
+	private _renderHandle(): void {
+		const total = Math.max(1, this._doc.song.barCount);
+		const visible = Math.min(total, this._doc.trackVisibleBars);
+		const x = this._notchSpace * Math.max(0, Math.min(total - visible, this._doc.barScrollPos));
+		const width = this._notchSpace * visible;
+		this._handle.setAttribute("x", String(x));
+		this._handle.setAttribute("width", String(width));
+		this._handleHighlight.setAttribute("x", String(x));
+		this._handleHighlight.setAttribute("width", String(width));
+	}
+
 	public render(): void {
 			this._notchSpace = (this._editorWidth-1) / Math.max(this._doc.trackVisibleBars, this._doc.song.barCount);
 			
@@ -230,13 +246,7 @@ export class BarScrollBar {
 		this._doc.barScrollPos     = Math.max(0, Math.min(this._doc.song.barCount          - this._doc.trackVisibleBars,     this._doc.barScrollPos));
 		this._doc.channelScrollPos = Math.max(0, Math.min(this._doc.song.getChannelCount() - this._doc.trackVisibleChannels, this._doc.channelScrollPos));
 		
-		if (resized || this._renderedScrollBarPos != this._doc.barScrollPos) {
-			this._renderedScrollBarPos = this._doc.barScrollPos;
-			this._handle.setAttribute("x", String(this._notchSpace * this._doc.barScrollPos));
-			this._handle.setAttribute("width", String(this._notchSpace * this._doc.trackVisibleBars));
-			this._handleHighlight.setAttribute("x", String(this._notchSpace * this._doc.barScrollPos));
-			this._handleHighlight.setAttribute("width", String(this._notchSpace * this._doc.trackVisibleBars));
-		}
+		this._renderHandle();
 			
 		this._updatePreview();
 			
