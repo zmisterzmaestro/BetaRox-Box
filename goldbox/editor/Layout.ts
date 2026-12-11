@@ -60,9 +60,6 @@ export class Layout {
 						"instrument-settings-area song-settings-area";
 				}
 				
-				.beepboxEditor .barScrollBar {
-					display: none;
-				}
 				.beepboxEditor.selectRow {
 					height: 2em;
 				}
@@ -167,9 +164,6 @@ export class Layout {
 					background: ${ColorConfig.editorBackground};
 				}
 				
-				.beepboxEditor .barScrollBar {
-					display: none;
-				}
 				.beepboxEditor .trackContainer {
 					overflow: visible;
 				}
@@ -378,9 +372,10 @@ export class Layout {
 					width: calc(var(--br-side-panel-width) - 57px);
 				}
 				.beepboxEditor .trackContainer {
-					min-width: 0;
-					flex: 1;
-					overflow: hidden;
+					/* The outer track viewport scrolls; do not clip the bar grid inside it. */
+					min-width: max-content;
+					flex: 1 0 auto;
+					overflow: visible;
 				}
 				.beepboxEditor .instrument-settings-area {
 					box-sizing: border-box;
@@ -415,9 +410,6 @@ export class Layout {
 						margin-top: 1px;
 						margin-bottom: 1px;
 					}
-				}
-				.beepboxEditor .barScrollBar {
-					display: none;
 				}
 				.beepboxEditor .trackAndMuteContainer {
 					scrollbar-width: auto;
