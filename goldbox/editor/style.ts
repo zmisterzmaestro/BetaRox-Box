@@ -1666,9 +1666,6 @@ li.select2-results__option[role=group] > strong:hover {
 	.beepboxEditor .trackAndMuteContainer {
 		overflow-x: auto;
 	}
-	.beepboxEditor .barScrollBar {
-		display: none;
-	}
 	.beepboxEditor .play-pause-area {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
