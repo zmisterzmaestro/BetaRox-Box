@@ -131,49 +131,22 @@ export class BarScrollBar {
 	}
 		
 	private _whenCursorMoved(): void {
-		if (this._dragging) {
-			while (this._mouseX - this._dragStart < -this._notchSpace * 0.5) {
-				if (this._doc.barScrollPos > 0) {
-					this._doc.barScrollPos--;
-					this._dragStart -= this._notchSpace;
-					this._doc.notifier.changed();
-				} else {
-					break;
-				}
-			}
-			while (this._mouseX - this._dragStart > this._notchSpace * 0.5) {
-				if (this._doc.barScrollPos < this._doc.song.barCount - this._doc.trackVisibleBars) {
-					this._doc.barScrollPos++;
-					this._dragStart += this._notchSpace;
-					this._doc.notifier.changed();
-				} else {
-					break;
-				}
+		if (this._dragging && this._notchSpace > 0) {
+			const delta = Math.round((this._mouseX - this._dragStart) / this._notchSpace);
+			if (delta !== 0) {
+				this.changePos(delta);
+				this._dragStart += delta * this._notchSpace;
 			}
 		}
 		if (this._mouseOver) this._updatePreview();
 	}
-		
-	public changePos(offset: number) {
-		while (Math.abs(offset) >= 1) {
 
-			if (offset < 0) {
-				if (this._doc.barScrollPos > 0) {
-					this._doc.barScrollPos--;
-					this._dragStart += this._notchSpace;
-					this._doc.notifier.changed();
-				}
-			}
-			else {
-				if (this._doc.barScrollPos < this._doc.song.barCount - this._doc.trackVisibleBars) {
-					this._doc.barScrollPos++;
-					this._dragStart += this._notchSpace;
-					this._doc.notifier.changed();
-				}
-			}
-
-			offset += (offset > 0) ? -1 : 1;
-
+	public changePos(offset: number): void {
+		const max = Math.max(0, this._doc.song.barCount - this._doc.trackVisibleBars);
+		const next = Math.max(0, Math.min(max, this._doc.barScrollPos + Math.trunc(offset)));
+		if (next !== this._doc.barScrollPos) {
+			this._doc.barScrollPos = next;
+			this._doc.notifier.changed();
 		}
 	}
 
@@ -215,7 +188,7 @@ export class BarScrollBar {
 		this._handleHighlight.style.visibility = showHandleHighlight ? "visible" : "hidden";
 	}
 		
-	// Keep the overview proportional even when only part of a bar is visible.
+	// Keep the overview proportional to the number of fully visible bars.
 	private _renderHandle(): void {
 		const total = Math.max(1, this._doc.song.barCount);
 		const visible = Math.min(total, this._doc.trackVisibleBars);
