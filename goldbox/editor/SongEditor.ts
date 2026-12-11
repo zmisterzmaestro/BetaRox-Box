@@ -1930,7 +1930,10 @@ export class SongEditor {
         this._updateShortcutLabels();
         this._muteEditor.render();
         const trackBounds: DOMRect = this._trackVisibleArea.getBoundingClientRect();
-        this._doc.trackVisibleBars = Math.max(1, Math.floor((trackBounds.width - this._trackControls.offsetWidth) / this._doc.getBarWidth()));
+        const trackInset = this._trackControls.offsetWidth + (parseFloat(getComputedStyle(this._trackControls).marginRight) || 0);
+        const viewportWidth = this._trackAndMuteContainer.clientWidth;
+        this._doc.trackVisibleBars = Math.max(1, Math.floor((viewportWidth - trackInset) / this._doc.getBarWidth()));
+        this._barScrollBar.container.style.marginLeft = trackInset + "px";
         this._doc.trackVisibleChannels = Math.floor((trackBounds.bottom - trackBounds.top - 30) / this._doc.getChannelHeight());
         for (let i: number = this._doc.song.pitchChannelCount + this._doc.song.noiseChannelCount; i < this._doc.song.channels.length; i++) {
             const channel: Channel = this._doc.song.channels[i];
