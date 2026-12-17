@@ -1326,6 +1326,15 @@ document.head.appendChild(HTML.style({ type: "text/css" }, `
 	position: relative;
 }
 
+.beepboxEditor .trackAndMuteContainer {
+    max-width: 100%;
+    /* The dedicated arrangement rails replace native scrollbars; wheel and touch still scroll. */
+    scrollbar-width: none !important;
+}
+.beepboxEditor .trackAndMuteContainer::-webkit-scrollbar {
+    display: none !important;
+}
+
 .beepboxEditor .trackControls {
 	display: flex;
 	flex: 0 0 auto;
