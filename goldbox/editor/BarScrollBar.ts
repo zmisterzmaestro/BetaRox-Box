@@ -217,7 +217,8 @@ export class BarScrollBar {
 		}
 		
 		this._doc.barScrollPos     = Math.max(0, Math.min(this._doc.song.barCount          - this._doc.trackVisibleBars,     this._doc.barScrollPos));
-		this._doc.channelScrollPos = Math.max(0, Math.min(this._doc.song.getChannelCount() - this._doc.trackVisibleChannels, this._doc.channelScrollPos));
+		const maxChannelScroll = Math.max(0, this._trackContainer.scrollHeight - this._trackContainer.clientHeight) / this._doc.getChannelHeight();
+		this._doc.channelScrollPos = Math.max(0, Math.min(maxChannelScroll, this._doc.channelScrollPos));
 		
 		this._renderHandle();
 			
