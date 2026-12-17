@@ -361,12 +361,12 @@ export class Layout {
 				}
 				.beepboxEditor .trackControls {
 					width: var(--br-side-panel-width);
-					height: 100%;
-					max-height: 100%;
+					height: auto;
+					max-height: none;
 					min-height: 0;
 					flex: 0 0 var(--br-side-panel-width);
 					box-sizing: border-box;
-					overflow: hidden;
+					overflow: visible;
 				}
 				.beepboxEditor .channelLabels {
 					width: calc(var(--br-side-panel-width) - 57px);
