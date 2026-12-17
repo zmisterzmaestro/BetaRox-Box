@@ -3,6 +3,7 @@
 //import {Layout} from "./Layout";
 import { InstrumentType, EffectType, Config, effectsIncludeTransition, effectsIncludeChord, effectsIncludePitchShift, effectsIncludeDetune, effectsIncludeVibrato, effectsIncludeNoteFilter, effectsIncludeDistortion, effectsIncludeBitcrusher, effectsIncludePanning, effectsIncludeChorus, effectsIncludeEcho, effectsIncludeReverb, DropdownID } from "../synth/SynthConfig";
 import { BarScrollBar } from "./BarScrollBar";
+import { ChannelScrollBar } from "./ChannelScrollBar";
 import { BeatsPerBarPrompt } from "./BeatsPerBarPrompt";
 import { Change, ChangeGroup } from "./Change";
 import { ChannelSettingsPrompt } from "./ChannelSettingsPrompt";
@@ -1157,9 +1158,11 @@ export class SongEditor {
         this._trackVisibleArea,
     );
     public readonly _barScrollBar: BarScrollBar = new BarScrollBar(this._doc, this._trackAndMuteContainer);
-    private readonly _trackArea: HTMLDivElement = div({ class: "track-area" },
+    private readonly _channelScrollBar = new ChannelScrollBar(this._doc, this._trackAndMuteContainer);
+    private readonly _trackArea: HTMLDivElement = div({ class: "track-area", style: "position: relative; box-sizing: border-box; min-width: 0;" },
         this._trackAndMuteContainer,
         this._barScrollBar.container,
+        this._channelScrollBar.container,
     );
 
     private readonly _menuArea: HTMLDivElement = div({ class: "menu-area" },
@@ -1929,20 +1932,28 @@ export class SongEditor {
         const prefs: Preferences = this._doc.prefs;
         this._updateShortcutLabels();
         this._muteEditor.render();
-        const trackBounds: DOMRect = this._trackVisibleArea.getBoundingClientRect();
+        // Measure the actual scrollable content after the channel rows have been rendered.
+        this._trackEditor.render();
+        this._channelScrollBar.render(this._trackArea);
         const trackInset = this._trackControls.offsetWidth + (parseFloat(getComputedStyle(this._trackControls).marginRight) || 0);
-        const viewportWidth = this._trackAndMuteContainer.clientWidth;
-        this._doc.trackVisibleBars = Math.max(1, Math.floor((viewportWidth - trackInset) / this._doc.getBarWidth()));
-        this._barScrollBar.container.style.marginLeft = trackInset + "px";
-        this._doc.trackVisibleChannels = Math.floor((trackBounds.bottom - trackBounds.top - 30) / this._doc.getChannelHeight());
+        const updateTrackViewport = (): void => {
+            this._doc.trackVisibleBars = Math.max(1, Math.floor((this._trackAndMuteContainer.clientWidth - trackInset) / this._doc.getBarWidth()));
+            this._barScrollBar.container.style.marginLeft = trackInset + "px";
+            this._barScrollBar.container.style.display = this._doc.song.barCount > this._doc.trackVisibleBars ? "" : "none";
+            this._doc.trackVisibleChannels = Math.max(1, Math.floor((this._trackAndMuteContainer.clientHeight - Config.barEditorHeight - 30) / this._doc.getChannelHeight()));
+        };
+        updateTrackViewport();
+        this._channelScrollBar.render(this._trackArea);
+        updateTrackViewport();
         for (let i: number = this._doc.song.pitchChannelCount + this._doc.song.noiseChannelCount; i < this._doc.song.channels.length; i++) {
             const channel: Channel = this._doc.song.channels[i];
             for (let j: number = 0; j < channel.instruments.length; j++) {
                 this._doc.synth.determineInvalidModulators(channel.instruments[j]);
             }
         }
-        this._barScrollBar.render();
         this._trackEditor.render();
+        this._barScrollBar.render();
+        this._channelScrollBar.render(this._trackArea);
 
         if (document.activeElement != this._patternEditor.modDragValueLabel && this._patternEditor.editingModLabel) {
             this._patternEditor.stopEditingModLabel(false);
@@ -1950,7 +1961,6 @@ export class SongEditor {
 
         this._piano.container.style.display = prefs.showLetters ? "" : "none";
         this._octaveScrollBar.container.style.display = this._doc.channel < this._doc.song.pitchChannelCount ? "" : "none";
-        this._barScrollBar.container.style.display = this._doc.song.barCount > this._doc.trackVisibleBars ? "" : "none";
         this._volumeBarBox.style.display = this._doc.prefs.displayVolumeBar ? "" : "none";
 
         if (this._doc.getFullScreen() && this._doc.prefs.layout != "long-br") {
