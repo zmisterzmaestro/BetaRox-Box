@@ -8,7 +8,7 @@
     if(clientLoader)return clientLoader;
     clientLoader=new Promise((resolve,reject)=>{
       const script=document.createElement("script");
-      script.src="/editor/player/ai-session.js?v=3";script.async=true;
+      script.src="/editor/player/ai-session.js?v=4";script.async=true;
       const timer=setTimeout(()=>fail(),15000);
       function fail(){clearTimeout(timer);script.remove();reject(Error("Human verification could not load. Refresh and try again."));}
       script.onerror=fail;script.onload=()=>{clearTimeout(timer);if(window.BetaRoxAI)resolve(window.BetaRoxAI);else fail();};
